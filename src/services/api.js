@@ -1,8 +1,11 @@
 const CACHE_KEY = "pdc_smart_unit_prod_v1";
 const URL_OVERRIDE_KEY = "pdc_apps_script_url_override";
 
+// Tempel URL Web App Google Apps Script Anda di bawah ini:
+const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbweyHEcsX_Y8nz34dK5XEXrlOJs9nqY2vuLfaublP7PwKHrPgltrNHP_t3eZOvmB6Pz/exec";
+
 export function getApiUrl() {
-  return localStorage.getItem(URL_OVERRIDE_KEY) || import.meta.env.VITE_APPS_SCRIPT_URL || "";
+  return localStorage.getItem(URL_OVERRIDE_KEY) || import.meta.env.VITE_APPS_SCRIPT_URL || DEFAULT_APPS_SCRIPT_URL || "";
 }
 
 export function setApiUrlOverride(url) {
@@ -34,7 +37,7 @@ export function saveCachedData(payload) {
 export async function fetchAllUnits() {
   const apiUrl = getApiUrl();
   if (!apiUrl) {
-    throw new Error("URL Google Apps Script belum diatur. Klik ikon Pengaturan (⚙️) di kanan atas untuk menempelkan URL Web App.");
+    throw new Error("URL Google Apps Script belum diatur.");
   }
 
   const res = await fetch(`${apiUrl}?action=getAllData`, {
@@ -54,7 +57,7 @@ export async function postAction(payload) {
   if (!apiUrl) {
     return {
       success: false,
-      message: "Gagal menyimpan: URL Google Apps Script belum diatur di Pengaturan (⚙️) atau file .env.",
+      message: "Gagal menyimpan: URL Google Apps Script belum diatur.",
     };
   }
 
