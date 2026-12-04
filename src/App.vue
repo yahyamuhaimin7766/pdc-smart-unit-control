@@ -1,21 +1,21 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'gate-locked': !isRoleConfirmed }">
     <!-- =========================================================
-         GATE WAJIB PILIH & TETAPKAN ROLE SEBELUM INPUT
+         GATE WAJIB PILIH & TETAPKAN ROLE SEBELUM INPUT (RESPONSIVE)
     ========================================================== -->
     <div v-if="!isRoleConfirmed" class="role-gate-overlay">
       <div class="role-gate-card">
         <div class="role-gate-header">
-          <div style="background: #ffffff; border-radius: 10px; padding: 8px 14px; display: inline-block; margin-bottom: 10px">
-            <img v-if="!logoLoadError" src="/logo.png" alt="ASTRA DAIHATSU" style="height: 36px; width: auto; display: block; object-fit: contain" @error="logoLoadError = true" />
-            <span v-else style="font-weight: 900; font-size: 18px; color: #003b7e"> ASTRA <span style="color: #e60012">DAIHATSU</span> </span>
+          <div class="role-gate-logo-box">
+            <img v-if="!logoLoadError" src="/logo.png" alt="ASTRA DAIHATSU" class="role-gate-logo-img" @error="logoLoadError = true" />
+            <span v-else class="role-gate-logo-fallback"> ASTRA <span style="color: #e60012">DAIHATSU</span> </span>
           </div>
-          <h2 style="font-size: 19px; font-weight: 800; color: #ffffff; margin: 0">PDC SMART UNIT CONTROL</h2>
-          <p style="font-size: 13px; color: #cbd5e1; margin: 4px 0 0">Pilih Role Tugas &amp; Isi Nama Petugas Sebelum Melakukan Input</p>
+          <h2 class="role-gate-title">PDC SMART UNIT CONTROL</h2>
+          <p class="role-gate-subtitle">Tetapkan Role Tugas &amp; Nama Petugas Sebelum Input</p>
         </div>
 
         <form class="role-gate-body" @submit.prevent="confirmRoleSelection">
-          <div style="font-size: 12px; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 10px">1. Pilih Role Operasional Anda:</div>
+          <div class="role-step-label">1. Pilih Role Operasional Anda:</div>
 
           <div class="role-options-grid">
             <button v-for="opt in roleOptions" :key="opt.role" type="button" class="role-option-btn" :class="{ selected: pendingRole === opt.role }" @click="pendingRole = opt.role">
@@ -23,27 +23,23 @@
                 <span class="role-badge-tag" :style="{ background: opt.color }">
                   {{ opt.tag }}
                 </span>
-                <span v-if="pendingRole === opt.role" class="role-check-mark">✓ Dipilih</span>
+                <span v-if="pendingRole === opt.role" class="role-check-mark">✓ Aktif</span>
               </div>
               <div class="role-option-title">{{ opt.title }}</div>
               <div class="role-option-desc">{{ opt.desc }}</div>
             </button>
           </div>
 
-          <div style="margin-top: 16px">
-            <label style="display: block; font-size: 12px; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 6px"> 2. Nama Petugas / PIC Bertugas: </label>
-            <input
-              v-model="pendingPic"
-              type="text"
-              required
-              placeholder="Ketik nama lengkap Anda..."
-              style="width: 100%; padding: 11px 14px; border: 2px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-weight: 700; color: #0f172a"
-            />
+          <div class="role-pic-group">
+            <label for="gate-pic-input" class="role-step-label" style="margin-bottom: 6px"> 2. Nama Petugas / PIC Bertugas: </label>
+            <input id="gate-pic-input" v-model="pendingPic" type="text" required autocomplete="name" placeholder="Ketik nama lengkap Anda..." class="role-pic-input" />
           </div>
 
-          <button type="submit" class="btn btn-primary" :disabled="!pendingRole || !pendingPic.trim()" style="width: 100%; justify-content: center; padding: 13px; font-size: 14.5px; margin-top: 18px; border-radius: 10px">
+          <button type="submit" class="btn btn-primary role-submit-btn" :disabled="!pendingRole || !pendingPic.trim()">
             <UserCheck :size="18" />
-            {{ pendingRole ? `Tetapkan Role: ${pendingRole.toUpperCase()} & Mulai Tugas` : "Pilih Role Terlebih Dahulu" }}
+            <span>
+              {{ pendingRole ? `Tetapkan Role: ${pendingRole.toUpperCase()} & Mulai` : "Pilih Role Terlebih Dahulu" }}
+            </span>
           </button>
         </form>
       </div>
@@ -104,7 +100,7 @@
     <main class="main-content">
       <!-- Topbar Bersih: Tombol Menu + Identitas Role Aktif + Refresh & Settings -->
       <header class="topbar">
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
           <button class="btn btn-outline mobile-toggle" @click="mobileMenuOpen = !mobileMenuOpen">
             <Menu :size="18" />
           </button>
@@ -290,7 +286,7 @@
       </div>
 
       <!-- =========================================================
-           TAB BARU: CARI / LACAK UNIT (DIPINDAHKAN DARI HEADER)
+           TAB: CARI / LACAK UNIT
       ========================================================== -->
       <div v-if="activeTab === 'cari'">
         <div class="card">
@@ -301,9 +297,9 @@
           <p class="card-desc">Gunakan halaman ini khusus untuk <strong>mengecek status &amp; lokasi parkir unit</strong> (bukan untuk menginput unit masuk atau keluar).</p>
 
           <form style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px" @submit.prevent="executeVinSearch()">
-            <div class="input-group" style="flex: 1; min-width: 240px">
+            <div class="input-group" style="flex: 1; min-width: 220px">
               <Search :size="16" class="input-icon" />
-              <input v-model="searchVinQuery" type="text" placeholder="Ketik / Scan Nomor VIN (17 digit atau 6 digit akhir) atau Lokasi (misal 5U-30)..." class="mono" style="text-transform: uppercase" />
+              <input v-model="searchVinQuery" type="text" placeholder="Ketik / Scan VIN atau Lokasi (misal 5U-30)..." class="mono" style="text-transform: uppercase" />
             </div>
             <button type="button" class="btn btn-ocr" title="Scan VIN via Kamera OCR" @click="openOcrFor('search')"><Camera :size="16" /> Scan OCR</button>
             <button type="submit" class="btn btn-primary"><Search :size="16" /> Cari Unit</button>
@@ -425,7 +421,6 @@
       ========================================================== -->
       <div v-if="activeTab === 'masuk'">
         <div class="card" style="border-top: 4px solid #059669">
-          <!-- Banner Penegasan Role Sebelum Input -->
           <div
             style="
               display: flex;
@@ -613,7 +608,6 @@
       ========================================================== -->
       <div v-if="activeTab === 'keluar'">
         <div class="card" style="border-top: 4px solid #e60012">
-          <!-- Banner Penegasan Role Sebelum Input -->
           <div
             style="
               display: flex;
@@ -1067,7 +1061,7 @@
       <div class="modal-box">
         <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px">Koneksi Google Sheets API (Apps Script)</h3>
         <p style="font-size: 13px; color: #64748b; margin-bottom: 14px">Tempel URL Web App dari Google Apps Script Anda agar seluruh data tersimpan secara real-time di Google Sheets.</p>
-        <input v-model="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 9px; margin-bottom: 14px" />
+        <input v-model="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 9px; margin-bottom: 14px; font-size: 16px" />
         <div style="display: flex; justify-content: flex-end; gap: 8px">
           <button class="btn btn-outline" @click="showApiModal = false">Batal</button>
           <button class="btn btn-primary" @click="saveApiConfig">Simpan &amp; Sinkronkan</button>
@@ -1148,7 +1142,7 @@ const roleOptions = [
   {
     role: "Security",
     tag: "UNIT MASUK",
-    title: "1. Security (Gate PDC)",
+    title: "1. Security (Gate PDC Sunter)",
     desc: "Khusus input unit masuk dari PDC Sunter",
     color: "#059669",
     bg: "#ecfdf5",
@@ -1374,7 +1368,6 @@ const otherOccupiedSlots = computed(() => {
 
 const selectedKeluarPreview = computed(() => inStockUnits.value.find((u) => u.vin === formKeluar.vin.toUpperCase()));
 
-// Menu navigasi menyesuaikan role aktif agar tidak salah menu input
 const menuItems = computed(() => {
   const role = currentUser.role;
   const items = [
@@ -1715,59 +1708,127 @@ onMounted(() => {
   animation: spin 0.9s linear infinite;
 }
 
-/* Role Gate Modal Sebelum Masuk Workspace */
+.gate-locked {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+/* Role Gate Modal: 100% Responsive & Safe-Area + Keyboard Friendly */
 .role-gate-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.86);
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: rgba(15, 23, 42, 0.9);
   backdrop-filter: blur(4px);
   z-index: 2000;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
+  justify-content: flex-start;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
 }
 
 .role-gate-card {
   width: 100%;
-  max-width: 560px;
+  max-width: 540px;
+  margin: auto 0;
   background: #ffffff;
   border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.role-gate-card *,
+.role-gate-card *::before,
+.role-gate-card *::after {
+  box-sizing: border-box;
 }
 
 .role-gate-header {
   background: linear-gradient(135deg, #002855 0%, #003b7e 100%);
-  padding: 20px 22px;
+  padding: 16px 18px;
   text-align: center;
 }
 
+.role-gate-logo-box {
+  background: #ffffff;
+  border-radius: 9px;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  max-width: 100%;
+}
+
+.role-gate-logo-img {
+  height: 30px;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.role-gate-logo-fallback {
+  font-weight: 900;
+  font-size: 16px;
+  color: #003b7e;
+}
+
+.role-gate-title {
+  font-size: clamp(16px, 4.4vw, 19px);
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.role-gate-subtitle {
+  font-size: clamp(11.5px, 3.2vw, 13px);
+  color: #cbd5e1;
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+
 .role-gate-body {
-  padding: 20px 22px 24px;
+  padding: 16px 18px 20px;
+}
+
+.role-step-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #334155;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  letter-spacing: 0.2px;
 }
 
 .role-options-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-@media (max-width: 520px) {
-  .role-options-grid {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .role-option-btn {
+  width: 100%;
   text-align: left;
-  padding: 12px 13px;
+  padding: 10px 12px;
   border-radius: 11px;
   border: 2px solid #e2e8f0;
   background: #f8fafc;
   cursor: pointer;
   transition: all 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .role-option-btn:hover {
@@ -1785,35 +1846,103 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin-bottom: 5px;
 }
 
 .role-badge-tag {
   color: #ffffff;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 5px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 
 .role-check-mark {
   font-size: 11px;
   font-weight: 800;
   color: #003b7e;
+  white-space: nowrap;
 }
 
 .role-option-title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   color: #0f172a;
+  line-height: 1.3;
+  word-break: break-word;
 }
 
 .role-option-desc {
   font-size: 11.5px;
   color: #475569;
   margin-top: 2px;
-  line-height: 1.35;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.role-pic-group {
+  margin-top: 14px;
+}
+
+.role-pic-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.15s ease;
+}
+
+.role-pic-input:focus {
+  outline: none;
+  border-color: #003b7e;
+}
+
+.role-submit-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 13px 16px;
+  font-size: 14px;
+  margin-top: 14px;
+  border-radius: 10px;
+  min-height: 46px;
+}
+
+@media (max-width: 480px) {
+  .role-gate-overlay {
+    padding: max(8px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)) 10px;
+  }
+
+  .role-gate-header {
+    padding: 13px 14px;
+  }
+
+  .role-gate-logo-img {
+    height: 24px;
+  }
+
+  .role-gate-body {
+    padding: 13px 14px 16px;
+  }
+
+  .role-options-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .role-option-btn {
+    padding: 9px 11px;
+  }
+
+  .role-option-top {
+    margin-bottom: 3px;
+  }
 }
 
 .active-role-pill {
