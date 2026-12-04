@@ -34,8 +34,8 @@
       <div class="sidebar-footer">
         <div style="font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 6px">USER AKTIF (4 ROLE OPERASIONAL)</div>
         <select v-model="currentUser.role" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: #0f172a; color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px">
-          <option value="Security">1. Security (Gate PDC)</option>
-          <option value="QC">2. QC (Unit Assy Plant)</option>
+          <option value="Security">1. Security (Gate PDC Sunter)</option>
+          <option value="QC">2. QC (Karawang Assy Plant)</option>
           <option value="Transferman">3. Transferman (Out Stockyard)</option>
           <option value="Admin">4. Admin (Full Control & Audit)</option>
         </select>
@@ -301,7 +301,7 @@
       </div>
 
       <!-- =========================================================
-           TAB 2: UNIT MASUK (AUTO-FILL VIN, TIPE, VARIAN & WARNA DARI OCR)
+           TAB 2: UNIT MASUK (HANYA SECURITY, QC & ADMIN)
       ========================================================== -->
       <div v-if="activeTab === 'masuk'">
         <div class="card">
@@ -464,17 +464,23 @@
       </div>
 
       <!-- =========================================================
-           TAB 3: UNIT KELUAR (TRANSFERMAN)
+           TAB 3: UNIT KELUAR (KHUSUS TRANSFERMAN & ADMIN)
       ========================================================== -->
       <div v-if="activeTab === 'keluar'">
         <div class="card">
           <div class="card-title">
             <ArrowUpFromLine :size="18" color="#E60012" />
-            Input Unit Keluar dari Stockyard (Transferman)
+            Input Unit Keluar dari Stockyard (Khusus Transferman)
           </div>
           <p class="card-desc">Pilih unit berdasarkan <strong>Lokasi Stockyard</strong> (misal 5U-30) atau scan VIN setelah unit diambil dari lapangan.</p>
 
-          <form @submit.prevent="submitUnitKeluar">
+          <!-- Blokir Security & QC dari input Unit Keluar -->
+          <div v-if="currentUser.role === 'Security' || currentUser.role === 'QC'" style="padding: 14px; background: #fef3c7; color: #92400e; border-radius: 9px; font-weight: 600; font-size: 13.5px">
+            Role Anda saat ini adalah <strong>{{ currentUser.role }}</strong> (hanya berwenang pada menu <em>Unit Masuk</em>). Ubah role di panel kiri ke <strong>Transferman</strong> (atau <strong>Admin</strong>) untuk menginput unit
+            keluar.
+          </div>
+
+          <form v-else @submit.prevent="submitUnitKeluar">
             <div class="form-grid">
               <div class="form-field">
                 <label>Pilih Unit di Stockyard (Lokasi • VIN • Tipe)</label>
@@ -500,7 +506,7 @@
               </div>
 
               <div class="form-field">
-                <label>Nama Transferman / PIC</label>
+                <label>Nama Transferman / PIC ({{ currentUser.role }})</label>
                 <input v-model="currentUser.pic" type="text" required />
               </div>
             </div>
@@ -953,7 +959,7 @@ const selectedVins = ref([]);
 
 const currentUser = reactive({
   role: "Security",
-  pic: "Aep Saepudin",
+  pic: "Andi Wijaya",
 });
 
 const formMasuk = reactive({
@@ -1234,6 +1240,11 @@ function handleOcrDetected(payload) {
 }
 
 async function submitUnitMasuk() {
+  if (currentUser.role === "Transferman") {
+    triggerToast("Akses ditolak: Transferman tidak dapat menginput Unit Masuk.", "error");
+    return;
+  }
+
   isSubmitting.value = true;
   try {
     const res = await postAction({
@@ -1267,6 +1278,11 @@ async function submitUnitMasuk() {
 }
 
 async function submitUnitKeluar() {
+  if (currentUser.role === "Security" || currentUser.role === "QC") {
+    triggerToast(`Akses ditolak: Role ${currentUser.role} tidak dapat menginput Unit Keluar. Hanya Transferman yang diizinkan.`, "error");
+    return;
+  }
+
   isSubmitting.value = true;
   try {
     const res = await postAction({
