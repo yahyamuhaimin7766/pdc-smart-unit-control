@@ -1,12 +1,60 @@
 <template>
   <div class="app-shell">
-    <!-- Backdrop Layar: Ketuk di mana saja di luar sidebar untuk menutup menu -->
+    <!-- =========================================================
+         GATE WAJIB PILIH & TETAPKAN ROLE SEBELUM INPUT
+    ========================================================== -->
+    <div v-if="!isRoleConfirmed" class="role-gate-overlay">
+      <div class="role-gate-card">
+        <div class="role-gate-header">
+          <div style="background: #ffffff; border-radius: 10px; padding: 8px 14px; display: inline-block; margin-bottom: 10px">
+            <img v-if="!logoLoadError" src="/logo.png" alt="ASTRA DAIHATSU" style="height: 36px; width: auto; display: block; object-fit: contain" @error="logoLoadError = true" />
+            <span v-else style="font-weight: 900; font-size: 18px; color: #003b7e"> ASTRA <span style="color: #e60012">DAIHATSU</span> </span>
+          </div>
+          <h2 style="font-size: 19px; font-weight: 800; color: #ffffff; margin: 0">PDC SMART UNIT CONTROL</h2>
+          <p style="font-size: 13px; color: #cbd5e1; margin: 4px 0 0">Pilih Role Tugas &amp; Isi Nama Petugas Sebelum Melakukan Input</p>
+        </div>
+
+        <form class="role-gate-body" @submit.prevent="confirmRoleSelection">
+          <div style="font-size: 12px; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 10px">1. Pilih Role Operasional Anda:</div>
+
+          <div class="role-options-grid">
+            <button v-for="opt in roleOptions" :key="opt.role" type="button" class="role-option-btn" :class="{ selected: pendingRole === opt.role }" @click="pendingRole = opt.role">
+              <div class="role-option-top">
+                <span class="role-badge-tag" :style="{ background: opt.color }">
+                  {{ opt.tag }}
+                </span>
+                <span v-if="pendingRole === opt.role" class="role-check-mark">✓ Dipilih</span>
+              </div>
+              <div class="role-option-title">{{ opt.title }}</div>
+              <div class="role-option-desc">{{ opt.desc }}</div>
+            </button>
+          </div>
+
+          <div style="margin-top: 16px">
+            <label style="display: block; font-size: 12px; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 6px"> 2. Nama Petugas / PIC Bertugas: </label>
+            <input
+              v-model="pendingPic"
+              type="text"
+              required
+              placeholder="Ketik nama lengkap Anda..."
+              style="width: 100%; padding: 11px 14px; border: 2px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-weight: 700; color: #0f172a"
+            />
+          </div>
+
+          <button type="submit" class="btn btn-primary" :disabled="!pendingRole || !pendingPic.trim()" style="width: 100%; justify-content: center; padding: 13px; font-size: 14.5px; margin-top: 18px; border-radius: 10px">
+            <UserCheck :size="18" />
+            {{ pendingRole ? `Tetapkan Role: ${pendingRole.toUpperCase()} & Mulai Tugas` : "Pilih Role Terlebih Dahulu" }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Backdrop Layar Mobile: Ketuk di luar sidebar untuk menutup menu -->
     <div v-if="mobileMenuOpen" class="mobile-sidebar-backdrop" @click="mobileMenuOpen = false" @touchstart.passive="handleTouchStart" @touchend.passive="handleTouchEnd"></div>
 
     <!-- Sidebar Navigasi -->
     <aside class="sidebar" :class="{ open: mobileMenuOpen }" @touchstart.passive="handleTouchStart" @touchend.passive="handleTouchEnd">
       <div class="brand-header">
-        <!-- Logo Resmi Astra Daihatsu (public/logo.png + SVG Fallback identik) -->
         <div style="background: #ffffff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2)">
           <img v-if="!logoLoadError" src="/logo.png" alt="ASTRA DAIHATSU - member of ASTRA" style="width: 100%; height: auto; display: block; object-fit: contain" @error="logoLoadError = true" />
           <svg v-else viewBox="0 0 420 92" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: auto; display: block">
@@ -33,42 +81,46 @@
         </button>
       </nav>
 
-      <!-- Switcher Role & PIC User -->
+      <!-- Info Role Aktif & Tombol Ganti Role -->
       <div class="sidebar-footer">
-        <div style="font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 6px">USER AKTIF (4 ROLE OPERASIONAL)</div>
-        <select v-model="currentUser.role" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: #0f172a; color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px">
-          <option value="Security">1. Security (Gate PDC Sunter)</option>
-          <option value="QC">2. QC (Karawang Assy Plant)</option>
-          <option value="Transferman">3. Transferman (Out Stockyard)</option>
-          <option value="Admin">4. Admin (Full Control & Audit)</option>
-        </select>
+        <div style="font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px">ROLE &amp; PETUGAS AKTIF</div>
+        <div style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 9px; padding: 9px 11px; margin-bottom: 8px">
+          <div style="font-size: 13px; font-weight: 800; color: #ffffff">
+            {{ currentUser.role.toUpperCase() }}
+          </div>
+          <div style="font-size: 12px; color: #cbd5e1; margin-top: 2px">
+            PIC: <strong>{{ currentUser.pic || "-" }}</strong>
+          </div>
+        </div>
 
-        <input
-          v-model="currentUser.pic"
-          type="text"
-          placeholder="Nama Petugas / PIC..."
-          style="width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 12.5px"
-        />
+        <button type="button" class="btn btn-outline" style="width: 100%; justify-content: center; background: #ffffff; color: #003b7e; font-weight: 800; font-size: 12.5px" @click="openRoleSwitcher">
+          <ArrowRightLeft :size="15" />
+          Ganti Role / Petugas
+        </button>
       </div>
     </aside>
 
     <!-- Main Workspace -->
     <main class="main-content">
-      <!-- Topbar: Pencarian VIN + OCR + Sync -->
+      <!-- Topbar Bersih: Tombol Menu + Identitas Role Aktif + Refresh & Settings -->
       <header class="topbar">
-        <div style="display: flex; align-items: center; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
           <button class="btn btn-outline mobile-toggle" @click="mobileMenuOpen = !mobileMenuOpen">
             <Menu :size="18" />
           </button>
 
-          <div class="vin-search-bar">
-            <div class="input-group">
-              <Search :size="16" class="input-icon" />
-              <input v-model="searchVinQuery" type="text" placeholder="Cari Nomor VIN (Contoh: MHKS6GJ6JTJ206071)..." @keyup.enter="executeVinSearch()" />
-            </div>
-            <button class="btn btn-ocr" title="Scan VIN via Kamera OCR" @click="openOcrFor('search')"><Camera :size="16" /> OCR</button>
-            <button class="btn btn-primary" @click="executeVinSearch()">Cari</button>
+          <div class="active-role-pill" :style="{ background: activeRoleMeta.bg, borderColor: activeRoleMeta.color, color: activeRoleMeta.color }">
+            <UserCheck :size="15" />
+            <span>
+              <strong>{{ currentUser.role.toUpperCase() }}</strong>
+              <span v-if="currentUser.pic"> • {{ currentUser.pic }}</span>
+            </span>
           </div>
+
+          <button type="button" class="btn btn-outline" style="padding: 6px 11px; font-size: 12.5px; font-weight: 700" @click="openRoleSwitcher">
+            <ArrowRightLeft :size="14" />
+            Ganti Role
+          </button>
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px">
@@ -104,72 +156,6 @@
         <span> <strong>Koneksi Google Sheets belum aktif:</strong> Masukkan URL Web App Google Apps Script Anda agar data tersimpan ke Sheets. </span>
         <button class="btn btn-danger" style="padding: 7px 12px; font-size: 12.5px" @click="showApiModal = true">Atur URL Apps Script</button>
       </div>
-
-      <!-- HASIL PENCARIAN VIN (SPOTLIGHT CARD) -->
-      <section v-if="searchedUnitResult !== null" class="vin-spotlight">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
-          <div>
-            <div style="font-size: 11px; font-weight: 800; color: #003b7e; text-transform: uppercase">Hasil Pelacakan Nomor VIN</div>
-            <div class="mono" style="font-size: 20px; font-weight: 800; margin-top: 2px">
-              {{ searchedUnitResult.vin }}
-            </div>
-            <div style="font-size: 13px; color: #475569">
-              <strong>{{ searchedUnitResult.model }}</strong> — Varian <strong>{{ searchedUnitResult.varian || "-" }}</strong>
-              <span v-if="searchedUnitResult.warna">
-                • Warna: <strong>{{ searchedUnitResult.warna }}</strong></span
-              >
-              <span v-if="!searchedUnitResult.notFound">
-                • Asal: <strong>{{ searchedUnitResult.asal }}</strong></span
-              >
-            </div>
-          </div>
-
-          <button class="btn btn-outline" style="padding: 6px 10px" @click="searchedUnitResult = null"><X :size="16" /> Tutup</button>
-        </div>
-
-        <div v-if="searchedUnitResult.notFound" style="margin-top: 12px; color: #b91c1c; font-weight: 700; font-size: 13.5px">
-          Nomor VIN tersebut belum masuk ke stok aktif, namun teridentifikasi sebagai tipe
-          <strong>{{ searchedUnitResult.model }} ({{ searchedUnitResult.varian }})</strong>
-          <span v-if="searchedUnitResult.warna">
-            warna <strong>{{ searchedUnitResult.warna }}</strong></span
-          >.
-        </div>
-
-        <div v-else class="spotlight-grid">
-          <div>
-            <div style="font-size: 11px; color: #64748b; font-weight: 700">STATUS UNIT</div>
-            <div style="margin-top: 4px">
-              <span class="badge" :class="searchedUnitResult.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
-                {{ searchedUnitResult.status === "IN_STOCK" ? "IN STOCK (STOCKYARD)" : "SUDAH KELUAR (OUT)" }}
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size: 11px; color: #64748b; font-weight: 700">LOKASI STOCKYARD</div>
-            <div class="mono" style="font-size: 18px; font-weight: 800; color: #003b7e; margin-top: 2px">
-              {{ searchedUnitResult.lokasi }}
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size: 11px; color: #64748b; font-weight: 700">TANGGAL MASUK</div>
-            <div style="font-size: 14px; font-weight: 700; margin-top: 3px">
-              {{ formatDate(searchedUnitResult.tanggalMasuk) }}
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size: 11px; color: #64748b; font-weight: 700">AGING PENYIMPANAN</div>
-            <div style="margin-top: 3px">
-              <span class="badge" :class="getAgingDays(searchedUnitResult) > 30 ? 'badge-danger' : getAgingDays(searchedUnitResult) >= 21 ? 'badge-warn' : 'badge-blue'">
-                {{ getAgingDays(searchedUnitResult) }} Hari
-                {{ getAgingDays(searchedUnitResult) > 30 ? "(OVER LIMIT >30 HARI!)" : "" }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
 
       <!-- =========================================================
            TAB 1: DASHBOARD UTAMA
@@ -304,10 +290,166 @@
       </div>
 
       <!-- =========================================================
+           TAB BARU: CARI / LACAK UNIT (DIPINDAHKAN DARI HEADER)
+      ========================================================== -->
+      <div v-if="activeTab === 'cari'">
+        <div class="card">
+          <div class="card-title">
+            <Search :size="18" color="#003B7E" />
+            Cari &amp; Lacak Posisi Unit (VIN / Lokasi / Model)
+          </div>
+          <p class="card-desc">Gunakan halaman ini khusus untuk <strong>mengecek status &amp; lokasi parkir unit</strong> (bukan untuk menginput unit masuk atau keluar).</p>
+
+          <form style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px" @submit.prevent="executeVinSearch()">
+            <div class="input-group" style="flex: 1; min-width: 240px">
+              <Search :size="16" class="input-icon" />
+              <input v-model="searchVinQuery" type="text" placeholder="Ketik / Scan Nomor VIN (17 digit atau 6 digit akhir) atau Lokasi (misal 5U-30)..." class="mono" style="text-transform: uppercase" />
+            </div>
+            <button type="button" class="btn btn-ocr" title="Scan VIN via Kamera OCR" @click="openOcrFor('search')"><Camera :size="16" /> Scan OCR</button>
+            <button type="submit" class="btn btn-primary"><Search :size="16" /> Cari Unit</button>
+            <button v-if="searchVinQuery || searchedUnitResult" type="button" class="btn btn-outline" @click="resetSearch">Reset</button>
+          </form>
+
+          <!-- HASIL PENCARIAN VIN (SPOTLIGHT CARD) -->
+          <section v-if="searchedUnitResult !== null" class="vin-spotlight" style="margin-bottom: 0">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+              <div>
+                <div style="font-size: 11px; font-weight: 800; color: #003b7e; text-transform: uppercase">Hasil Pelacakan Unit</div>
+                <div class="mono" style="font-size: 20px; font-weight: 800; margin-top: 2px">
+                  {{ searchedUnitResult.vin }}
+                </div>
+                <div style="font-size: 13px; color: #475569">
+                  <strong>{{ searchedUnitResult.model }}</strong> — Varian <strong>{{ searchedUnitResult.varian || "-" }}</strong>
+                  <span v-if="searchedUnitResult.warna">
+                    • Warna: <strong>{{ searchedUnitResult.warna }}</strong></span
+                  >
+                  <span v-if="!searchedUnitResult.notFound">
+                    • Asal: <strong>{{ searchedUnitResult.asal }}</strong></span
+                  >
+                </div>
+              </div>
+
+              <button class="btn btn-outline" style="padding: 6px 10px" @click="searchedUnitResult = null"><X :size="16" /> Tutup</button>
+            </div>
+
+            <div v-if="searchedUnitResult.notFound" style="margin-top: 12px; color: #b91c1c; font-weight: 700; font-size: 13.5px">
+              Unit dengan kata kunci tersebut tidak ditemukan di database stokyard, namun teridentifikasi sebagai tipe
+              <strong>{{ searchedUnitResult.model }} ({{ searchedUnitResult.varian }})</strong>
+              <span v-if="searchedUnitResult.warna">
+                warna <strong>{{ searchedUnitResult.warna }}</strong></span
+              >.
+            </div>
+
+            <div v-else class="spotlight-grid">
+              <div>
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">STATUS UNIT</div>
+                <div style="margin-top: 4px">
+                  <span class="badge" :class="searchedUnitResult.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
+                    {{ searchedUnitResult.status === "IN_STOCK" ? "IN STOCK (STOCKYARD)" : "SUDAH KELUAR (OUT)" }}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">LOKASI STOCKYARD</div>
+                <div class="mono" style="font-size: 18px; font-weight: 800; color: #003b7e; margin-top: 2px">
+                  {{ searchedUnitResult.lokasi }}
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">TANGGAL MASUK</div>
+                <div style="font-size: 14px; font-weight: 700; margin-top: 3px">
+                  {{ formatDate(searchedUnitResult.tanggalMasuk) }}
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">AGING PENYIMPANAN</div>
+                <div style="margin-top: 3px">
+                  <span class="badge" :class="getAgingDays(searchedUnitResult) > 30 ? 'badge-danger' : getAgingDays(searchedUnitResult) >= 21 ? 'badge-warn' : 'badge-blue'">
+                    {{ getAgingDays(searchedUnitResult) }} Hari
+                    {{ getAgingDays(searchedUnitResult) > 30 ? "(OVER LIMIT >30 HARI!)" : "" }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tabel Filter Cepat Semua Unit -->
+        <div class="card">
+          <div class="card-title">Hasil Pencarian Cepat di Database ({{ matchingUnitsList.length }} Unit)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Lokasi</th>
+                  <th>VIN</th>
+                  <th>Model &amp; Varian</th>
+                  <th>Warna</th>
+                  <th>Asal</th>
+                  <th>Status</th>
+                  <th>Aging</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="matchingUnitsList.length === 0">
+                  <td colspan="7" style="text-align: center; color: #64748b; padding: 20px">Tidak ada unit yang cocok dengan pencarian "{{ searchVinQuery }}".</td>
+                </tr>
+                <tr v-for="u in matchingUnitsList.slice(0, 30)" :key="u.vin + u.tanggalMasuk" style="cursor: pointer" @click="searchedUnitResult = u">
+                  <td>
+                    <span class="badge badge-blue mono">{{ u.lokasi }}</span>
+                  </td>
+                  <td class="mono" style="font-weight: 700">{{ u.vin }}</td>
+                  <td>
+                    <strong>{{ u.model }}</strong> {{ u.varian }}
+                  </td>
+                  <td>{{ u.warna }}</td>
+                  <td>{{ u.asal }}</td>
+                  <td>
+                    <span class="badge" :class="u.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
+                      {{ u.status }}
+                    </span>
+                  </td>
+                  <td>{{ getAgingDays(u) }} Hari</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
            TAB 2: UNIT MASUK (HANYA SECURITY, QC & ADMIN)
       ========================================================== -->
       <div v-if="activeTab === 'masuk'">
-        <div class="card">
+        <div class="card" style="border-top: 4px solid #059669">
+          <!-- Banner Penegasan Role Sebelum Input -->
+          <div
+            style="
+              display: flex;
+              flex-wrap: wrap;
+              align-items: center;
+              justify-content: space-between;
+              gap: 8px;
+              background: #ecfdf5;
+              border: 1px solid #a7f3d0;
+              color: #065f46;
+              padding: 10px 14px;
+              border-radius: 9px;
+              margin-bottom: 14px;
+              font-size: 13px;
+            "
+          >
+            <span>
+              FORMULIR <strong>UNIT MASUK</strong> • Anda bertugas sebagai
+              <strong>{{ currentUser.role.toUpperCase() }} ({{ currentUser.pic }})</strong>
+              — Sumber: <strong>{{ formMasuk.asal }}</strong>
+            </span>
+            <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; background: #fff" @click="openRoleSwitcher">Salah Role? Ganti</button>
+          </div>
+
           <div class="card-title">
             <ArrowDownToLine :size="18" color="#059669" />
             Input Unit Masuk ke Stockyard
@@ -318,7 +460,7 @@
           </p>
 
           <div v-if="currentUser.role === 'Transferman'" style="padding: 14px; background: #fef3c7; color: #92400e; border-radius: 9px; font-weight: 600; font-size: 13.5px">
-            Role Anda saat ini adalah <strong>Transferman</strong> (fokus pada menu <em>Unit Keluar</em>). Ubah role di panel kiri ke <strong>Security</strong>, <strong>QC</strong>, atau <strong>Admin</strong> untuk menginput unit masuk.
+            Role Anda saat ini adalah <strong>Transferman</strong> (khusus menu <em>Unit Keluar</em>). Silakan pindah ke tab <strong>Unit Keluar</strong> atau klik <strong>Ganti Role</strong>.
           </div>
 
           <form v-else @submit.prevent="submitUnitMasuk">
@@ -470,17 +612,39 @@
            TAB 3: UNIT KELUAR (KHUSUS TRANSFERMAN & ADMIN)
       ========================================================== -->
       <div v-if="activeTab === 'keluar'">
-        <div class="card">
+        <div class="card" style="border-top: 4px solid #e60012">
+          <!-- Banner Penegasan Role Sebelum Input -->
+          <div
+            style="
+              display: flex;
+              flex-wrap: wrap;
+              align-items: center;
+              justify-content: space-between;
+              gap: 8px;
+              background: #fef2f2;
+              border: 1px solid #fecaca;
+              color: #991b1b;
+              padding: 10px 14px;
+              border-radius: 9px;
+              margin-bottom: 14px;
+              font-size: 13px;
+            "
+          >
+            <span>
+              FORMULIR <strong>UNIT KELUAR (OUT)</strong> • Anda bertugas sebagai
+              <strong>{{ currentUser.role.toUpperCase() }} ({{ currentUser.pic }})</strong>
+            </span>
+            <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; background: #fff" @click="openRoleSwitcher">Salah Role? Ganti</button>
+          </div>
+
           <div class="card-title">
             <ArrowUpFromLine :size="18" color="#E60012" />
             Input Unit Keluar dari Stockyard (Khusus Transferman)
           </div>
           <p class="card-desc">Pilih unit berdasarkan <strong>Lokasi Stockyard</strong> (misal 5U-30) atau scan VIN setelah unit diambil dari lapangan.</p>
 
-          <!-- Blokir Security & QC dari input Unit Keluar -->
           <div v-if="currentUser.role === 'Security' || currentUser.role === 'QC'" style="padding: 14px; background: #fef3c7; color: #92400e; border-radius: 9px; font-weight: 600; font-size: 13.5px">
-            Role Anda saat ini adalah <strong>{{ currentUser.role }}</strong> (hanya berwenang pada menu <em>Unit Masuk</em>). Ubah role di panel kiri ke <strong>Transferman</strong> (atau <strong>Admin</strong>) untuk menginput unit
-            keluar.
+            Role Anda saat ini adalah <strong>{{ currentUser.role }}</strong> (khusus menu <em>Unit Masuk</em>). Klik <strong>Ganti Role</strong> di atas untuk beralih ke <strong>Transferman</strong>.
           </div>
 
           <form v-else @submit.prevent="submitUnitKeluar">
@@ -940,11 +1104,15 @@ import {
   Menu,
   X,
   Trash2,
+  UserCheck,
+  ArrowRightLeft,
 } from "lucide-vue-next";
 
 import VinScannerModal from "./components/VinScannerModal.vue";
 import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster } from "./data/vinMaster.js";
 import { loadCachedData, fetchAllUnits, postAction, getApiUrl, setApiUrlOverride } from "./services/api.js";
+
+const SESSION_ROLE_KEY = "pdc_active_shift_session_v1";
 
 const initialCache = loadCachedData();
 const units = ref(initialCache.units || []);
@@ -976,13 +1144,77 @@ function handleTouchEnd(e) {
 
 const selectedVins = ref([]);
 
+const roleOptions = [
+  {
+    role: "Security",
+    tag: "UNIT MASUK",
+    title: "1. Security (Gate PDC)",
+    desc: "Khusus input unit masuk dari PDC Sunter",
+    color: "#059669",
+    bg: "#ecfdf5",
+  },
+  {
+    role: "QC",
+    tag: "UNIT MASUK",
+    title: "2. QC (Karawang Assy Plant)",
+    desc: "Khusus input unit masuk dari Karawang Assy Plant",
+    color: "#0284c7",
+    bg: "#f0f9ff",
+  },
+  {
+    role: "Transferman",
+    tag: "UNIT KELUAR",
+    title: "3. Transferman (Out Stockyard)",
+    desc: "Khusus pengeluaran unit keluar dari stockyard",
+    color: "#dc2626",
+    bg: "#fef2f2",
+  },
+  {
+    role: "Admin",
+    tag: "FULL CONTROL",
+    title: "4. Admin (Audit & Laporan)",
+    desc: "Akses semua menu, laporan & hapus data",
+    color: "#003b7e",
+    bg: "#eff6ff",
+  },
+];
+
+function loadSavedSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_ROLE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.role && parsed.pic) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+  return null;
+}
+
+const savedSession = loadSavedSession();
+const isRoleConfirmed = ref(Boolean(savedSession));
+const pendingRole = ref(savedSession ? savedSession.role : "");
+const pendingPic = ref(savedSession ? savedSession.pic : "");
+
 const currentUser = reactive({
-  role: "Security",
-  pic: "Andi Wijaya",
+  role: savedSession ? savedSession.role : "Security",
+  pic: savedSession ? savedSession.pic : "",
+});
+
+const activeRoleMeta = computed(() => {
+  return (
+    roleOptions.find((r) => r.role === currentUser.role) || {
+      color: "#003b7e",
+      bg: "#eff6ff",
+    }
+  );
 });
 
 const formMasuk = reactive({
-  asal: "PDC Sunter",
+  asal: currentUser.role === "QC" ? "Karawang Assy Plant" : "PDC Sunter",
   vin: "",
   lokasi: "",
   model: "SIGRA",
@@ -996,13 +1228,47 @@ const formKeluar = reactive({
   tujuan: "Delivery Dealer / Expedisi",
 });
 
-watch(
-  () => currentUser.role,
-  (newRole) => {
-    if (newRole === "Security") formMasuk.asal = "PDC Sunter";
-    if (newRole === "QC") formMasuk.asal = "Karawang Assy Plant";
+function applyRoleDefaultsAndRoute(role) {
+  if (role === "Security") {
+    formMasuk.asal = "PDC Sunter";
+    activeTab.value = "masuk";
+  } else if (role === "QC") {
+    formMasuk.asal = "Karawang Assy Plant";
+    activeTab.value = "masuk";
+  } else if (role === "Transferman") {
+    activeTab.value = "keluar";
+  } else {
+    activeTab.value = "dashboard";
   }
-);
+}
+
+function confirmRoleSelection() {
+  if (!pendingRole.value || !pendingPic.value.trim()) return;
+  currentUser.role = pendingRole.value;
+  currentUser.pic = pendingPic.value.trim();
+  isRoleConfirmed.value = true;
+  selectedVins.value = [];
+
+  try {
+    sessionStorage.setItem(SESSION_ROLE_KEY, JSON.stringify({ role: currentUser.role, pic: currentUser.pic }));
+  } catch (e) {
+    // Abaikan jika gagal simpan sessionStorage
+  }
+
+  applyRoleDefaultsAndRoute(currentUser.role);
+  triggerToast(`Role ditetapkan: ${currentUser.role.toUpperCase()} (${currentUser.pic})`, "success");
+}
+
+function openRoleSwitcher() {
+  pendingRole.value = currentUser.role;
+  pendingPic.value = currentUser.pic;
+  mobileMenuOpen.value = false;
+  isRoleConfirmed.value = false;
+}
+
+if (savedSession) {
+  applyRoleDefaultsAndRoute(savedSession.role);
+}
 
 watch(
   () => formMasuk.vin,
@@ -1055,6 +1321,12 @@ const filteredStock = computed(() => {
   return fifoSortedStock.value.filter((u) => u.asal === filterAsal.value);
 });
 
+const matchingUnitsList = computed(() => {
+  const q = searchVinQuery.value.trim().toUpperCase();
+  if (!q) return units.value;
+  return units.value.filter((u) => u.vin.includes(q) || u.lokasi.includes(q) || u.model.toUpperCase().includes(q) || (u.warna && u.warna.toUpperCase().includes(q)));
+});
+
 const stockBySource = computed(() => {
   let sunter = 0;
   let assy = 0;
@@ -1102,21 +1374,37 @@ const otherOccupiedSlots = computed(() => {
 
 const selectedKeluarPreview = computed(() => inStockUnits.value.find((u) => u.vin === formKeluar.vin.toUpperCase()));
 
-const menuItems = computed(() => [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "masuk", label: "Unit Masuk", icon: ArrowDownToLine },
-  { id: "keluar", label: "Unit Keluar", icon: ArrowUpFromLine },
-  { id: "stok", label: "Stok Unit", icon: Warehouse, badge: inStockUnits.value.length },
-  { id: "lokasi", label: "Lokasi", icon: MapPin },
-  {
-    id: "aging",
-    label: "Aging >30 Hari",
-    icon: Clock,
-    badge: overAgingUnits.value.length,
-    danger: overAgingUnits.value.length > 0,
-  },
-  { id: "laporan", label: "Laporan", icon: FileSpreadsheet },
-]);
+// Menu navigasi menyesuaikan role aktif agar tidak salah menu input
+const menuItems = computed(() => {
+  const role = currentUser.role;
+  const items = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "cari", label: "Cari / Lacak Unit", icon: Search },
+  ];
+
+  if (role === "Security" || role === "QC" || role === "Admin") {
+    items.push({ id: "masuk", label: "Unit Masuk", icon: ArrowDownToLine });
+  }
+
+  if (role === "Transferman" || role === "Admin") {
+    items.push({ id: "keluar", label: "Unit Keluar", icon: ArrowUpFromLine });
+  }
+
+  items.push(
+    { id: "stok", label: "Stok Unit", icon: Warehouse, badge: inStockUnits.value.length },
+    { id: "lokasi", label: "Lokasi", icon: MapPin },
+    {
+      id: "aging",
+      label: "Aging >30 Hari",
+      icon: Clock,
+      badge: overAgingUnits.value.length,
+      danger: overAgingUnits.value.length > 0,
+    },
+    { id: "laporan", label: "Laporan", icon: FileSpreadsheet }
+  );
+
+  return items;
+});
 
 function selectTab(id) {
   activeTab.value = id;
@@ -1203,7 +1491,7 @@ function executeVinSearch(detectedColor = "") {
   const q = searchVinQuery.value.trim().toUpperCase();
   if (!q) return;
 
-  const found = units.value.find((u) => u.vin === q || u.vin.endsWith(q));
+  const found = units.value.find((u) => u.vin === q || u.vin.endsWith(q) || u.lokasi === q);
   if (found) {
     searchedUnitResult.value = found;
   } else {
@@ -1216,6 +1504,11 @@ function executeVinSearch(detectedColor = "") {
       warna: detectedColor || "",
     };
   }
+}
+
+function resetSearch() {
+  searchVinQuery.value = "";
+  searchedUnitResult.value = null;
 }
 
 function openOcrFor(target) {
@@ -1420,6 +1713,117 @@ onMounted(() => {
 }
 .spin {
   animation: spin 0.9s linear infinite;
+}
+
+/* Role Gate Modal Sebelum Masuk Workspace */
+.role-gate-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.role-gate-card {
+  width: 100%;
+  max-width: 560px;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.role-gate-header {
+  background: linear-gradient(135deg, #002855 0%, #003b7e 100%);
+  padding: 20px 22px;
+  text-align: center;
+}
+
+.role-gate-body {
+  padding: 20px 22px 24px;
+}
+
+.role-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .role-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.role-option-btn {
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: 11px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.role-option-btn:hover {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+
+.role-option-btn.selected {
+  border-color: #003b7e;
+  background: #eff6ff;
+  box-shadow: 0 4px 12px rgba(0, 59, 126, 0.14);
+}
+
+.role-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.role-badge-tag {
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.3px;
+}
+
+.role-check-mark {
+  font-size: 11px;
+  font-weight: 800;
+  color: #003b7e;
+}
+
+.role-option-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.role-option-desc {
+  font-size: 11.5px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.active-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid;
+  font-size: 12.5px;
 }
 
 .mobile-sidebar-backdrop {
