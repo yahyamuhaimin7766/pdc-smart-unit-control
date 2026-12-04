@@ -34,7 +34,7 @@
       <div class="sidebar-footer">
         <div style="font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 6px">USER AKTIF (4 ROLE OPERASIONAL)</div>
         <select v-model="currentUser.role" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: #0f172a; color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px">
-          <option value="Security">1. Security (Gate PDC Sunter)</option>
+          <option value="Security">1. Security (Gate PDC)</option>
           <option value="QC">2. QC (Karawang Assy Plant)</option>
           <option value="Transferman">3. Transferman (Out Stockyard)</option>
           <option value="Admin">4. Admin (Full Control & Audit)</option>
