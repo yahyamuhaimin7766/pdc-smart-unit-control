@@ -483,7 +483,7 @@
 
               <div class="form-field">
                 <label>Lokasi Parkir Stockyard</label>
-                <input v-model="formMasuk.lokasi" type="text" required placeholder="Contoh: 5U-30 atau 12S-20" class="mono" style="text-transform: uppercase" />
+                <input ref="lokasiMasukInputRef" v-model="formMasuk.lokasi" type="text" required placeholder="Contoh: 5U-30 atau 12S-20" class="mono" style="text-transform: uppercase" />
               </div>
 
               <div class="form-field">
@@ -1077,7 +1077,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from "vue";
+import { ref, reactive, computed, watch, nextTick, onMounted } from "vue";
 import {
   LayoutDashboard,
   ArrowDownToLine,
@@ -1103,7 +1103,7 @@ import {
 } from "lucide-vue-next";
 
 import VinScannerModal from "./components/VinScannerModal.vue";
-import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster } from "./data/vinMaster.js";
+import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster, normalizeDaihatsuColor } from "./data/vinMaster.js";
 import { loadCachedData, fetchAllUnits, postAction, getApiUrl, setApiUrlOverride } from "./services/api.js";
 
 const SESSION_ROLE_KEY = "pdc_active_shift_session_v1";
@@ -1119,6 +1119,7 @@ const isSubmitting = ref(false);
 const isDeleting = ref(false);
 const activeTab = ref("dashboard");
 const mobileMenuOpen = ref(false);
+const lokasiMasukInputRef = ref(null);
 
 const touchStartX = ref(0);
 function handleTouchStart(e) {
@@ -1142,7 +1143,7 @@ const roleOptions = [
   {
     role: "Security",
     tag: "UNIT MASUK",
-    title: "1. Security (Gate PDC)",
+    title: "1. Security (Gate PDC Sunter)",
     desc: "Khusus input unit masuk dari PDC Sunter",
     color: "#059669",
     bg: "#ecfdf5",
@@ -1513,34 +1514,41 @@ function handleOcrDetected(payload) {
   const vin = typeof payload === "string" ? payload : payload.vin;
   const model = typeof payload === "object" ? payload.model : "";
   const varian = typeof payload === "object" ? payload.varian : "";
-  const warna = typeof payload === "object" ? payload.warna : "";
-  const matched = typeof payload === "object" ? payload.matched : false;
+  const rawWarna = typeof payload === "object" ? payload.warna : "";
+  const normalizedWarna = normalizeDaihatsuColor(rawWarna);
 
   if (ocrTarget.value === "search") {
     searchVinQuery.value = vin;
-    executeVinSearch(warna);
+    executeVinSearch(normalizedWarna || rawWarna);
   } else if (ocrTarget.value === "masuk") {
     formMasuk.vin = vin;
-    if (matched && model) {
+    if (model) {
       formMasuk.model = model;
-      formMasuk.varian = varian;
+      if (varian) formMasuk.varian = varian;
       vinAutoDetectedBadge.value = true;
     }
-    if (warna && DAIHATSU_COLORS.includes(warna)) {
-      formMasuk.warna = warna;
+    if (normalizedWarna && DAIHATSU_COLORS.includes(normalizedWarna)) {
+      formMasuk.warna = normalizedWarna;
+      vinAutoDetectedBadge.value = true;
     }
+    // Otomatis arahkan kursor ke kolom Lokasi Parkir agar petugas bisa langsung ketik blok (misal 5U-30)
+    nextTick(() => {
+      if (lokasiMasukInputRef.value) {
+        lokasiMasukInputRef.value.focus();
+      }
+    });
   } else if (ocrTarget.value === "keluar") {
     formKeluar.vin = vin;
   }
 
   const infoParts = [];
-  if (matched && model) infoParts.push(`${model} ${varian}`);
-  if (warna) infoParts.push(warna);
+  if (model) infoParts.push(`${model} ${varian}`.trim());
+  if (normalizedWarna) infoParts.push(`Warna: ${normalizedWarna}`);
 
   if (infoParts.length > 0) {
-    triggerToast(`OCR: ${vin} → ${infoParts.join(" • ")}`, "success");
+    triggerToast(`Scan Cepat: ${vin} → ${infoParts.join(" • ")}`, "success");
   } else {
-    triggerToast(`VIN terbaca OCR: ${vin}`, "success");
+    triggerToast(`VIN terbaca: ${vin} (Teks warna tidak tertera di kotak scan, cek dropdown Warna)`, "success");
   }
 }
 
@@ -1571,6 +1579,7 @@ async function submitUnitMasuk() {
       }
       formMasuk.vin = "";
       formMasuk.lokasi = "";
+      vinAutoDetectedBadge.value = false;
       triggerToast(res.message, "success");
     } else {
       triggerToast(res.message, "error");
