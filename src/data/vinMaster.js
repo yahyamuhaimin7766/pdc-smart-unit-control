@@ -2,37 +2,19 @@ export const DAIHATSU_MODELS = ["SIGRA", "AYLA", "TERIOS", "NEW XENIA", "XENIA",
 
 export const DAIHATSU_VARIANTS = ["1.0 D", "1.0 M", "1.2 X", "1.2 R", "1.2 R DELUXE", "1.3 X", "1.3 R", "1.3 R ADS", "1.5 R", "1.5 R CUSTOM", "1.5 X", "R", "X", "M", "D", "1.3 PU", "1.5 PU", "1.3 BV", "1.3 D", "1.5 M"];
 
-export const DAIHATSU_COLORS = [
-  "WHITE",
-  "ICY WHITE",
-  "ULTRA BLACK SOLID",
-  "BLACK",
-  "CLASSIC SILVER",
-  "GLITTERING SILVER",
-  "DARK GREY METALLIC",
-  "SCARLET RED",
-  "COMPANION RED",
-  "ORANGE METALLIC",
-  "YELLOW METALLIC",
-  "BRONZE METALLIC",
-  "BLUE METALLIC",
-];
+export const DAIHATSU_COLORS = ["BLACK", "WHITE", "SILVER", "RED", "YELLOW", "GREY", "BRONZE", "ORANGE", "GREEN"];
 
-// Kamus kode warna & alias stiker kaca Astra Daihatsu -> Nama standar DAIHATSU_COLORS
+// Kamus kode warna & alias stiker kaca Astra Daihatsu -> 9 warna standar DAIHATSU_COLORS
 const COLOR_ALIAS_RULES = [
-  { target: "ICY WHITE", patterns: ["ICY WHITE", "W09", "W19", "W24"] },
-  { target: "WHITE", patterns: ["WHITE", "PUTIH", "SOLID WHITE", "W01"] },
-  { target: "ULTRA BLACK SOLID", patterns: ["ULTRA BLACK", "BLACK SOLID", "X07", "X12", "X13"] },
-  { target: "BLACK", patterns: ["BLACK", "HITAM", "209"] },
-  { target: "CLASSIC SILVER", patterns: ["CLASSIC SILVER", "S28", "1E0"] },
-  { target: "GLITTERING SILVER", patterns: ["GLITTERING SILVER", "SILVER METALLIC", "SILVER", "S40", "1G3"] },
-  { target: "DARK GREY METALLIC", patterns: ["DARK GREY", "DARK GRAY", "GREY METALLIC", "GREY", "GRAY", "ABU", "1E7", "1G6", "S38"] },
-  { target: "SCARLET RED", patterns: ["SCARLET RED", "R67", "R75"] },
-  { target: "COMPANION RED", patterns: ["COMPANION RED", "RED METALLIC", "RED", "MERAH", "R71", "3Q3"] },
-  { target: "ORANGE METALLIC", patterns: ["ORANGE", "R72", "4R8"] },
-  { target: "YELLOW METALLIC", patterns: ["YELLOW", "KUNING", "Y13", "5B7"] },
-  { target: "BRONZE METALLIC", patterns: ["BRONZE", "COKLAT", "T22", "4T3"] },
-  { target: "BLUE METALLIC", patterns: ["BLUE", "BIRU", "B79", "8X2"] },
+  { target: "BLACK", patterns: ["ULTRA BLACK SOLID", "ULTRA BLACK", "BLACK SOLID", "BLACK", "HITAM", "X07", "X12", "X13", "209"] },
+  { target: "WHITE", patterns: ["ICY WHITE", "SOLID WHITE", "WHITE", "PUTIH", "W09", "W19", "W24", "W01"] },
+  { target: "SILVER", patterns: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER METALLIC", "SILVER", "S28", "S40", "1E0", "1G3"] },
+  { target: "RED", patterns: ["SCARLET RED", "COMPANION RED", "RED METALLIC", "RED", "MERAH", "R67", "R71", "R75", "3Q3"] },
+  { target: "YELLOW", patterns: ["YELLOW METALLIC", "YELLOW", "KUNING", "Y13", "5B7"] },
+  { target: "GREY", patterns: ["DARK GREY METALLIC", "DARK GREY", "DARK GRAY", "GREY METALLIC", "GREY", "GRAY", "ABU", "1E7", "1G6", "S38"] },
+  { target: "BRONZE", patterns: ["BRONZE METALLIC", "BRONZE", "COKLAT", "T22", "4T3"] },
+  { target: "ORANGE", patterns: ["ORANGE METALLIC", "ORANGE", "R72", "4R8"] },
+  { target: "GREEN", patterns: ["GREEN METALLIC", "GREEN", "HIJAU", "G55", "6W2"] },
 ];
 
 export const DEFAULT_VIN_MASTER = [

@@ -3,7 +3,7 @@
     <div class="ocr-card">
       <div class="ocr-header">
         <div>
-          <div class="ocr-title">SCAN STIKER VIN &amp; WARNA (TURBO)</div>
+          <div class="ocr-title">SCAN STIKER VIN &amp; WARNA</div>
           <div class="ocr-sub">Arahkan kotak ke stiker kaca — otomatis terbaca &amp; terisi</div>
         </div>
         <button type="button" class="ocr-close-btn" @click="closeModal">
@@ -52,7 +52,7 @@
 import { ref, onMounted, onBeforeUnmount } from "vue";
 import { Camera, X, ImagePlus } from "lucide-vue-next";
 import { createWorker } from "tesseract.js";
-import { DEFAULT_VIN_MASTER, extractStickerInfoFromText } from "../data/vinMaster.js";
+import { extractStickerInfoFromText } from "../data/vinMaster.js";
 
 const emit = defineEmits(["close", "detected"]);
 
@@ -66,9 +66,6 @@ let autoScanTimer = null;
 let barcodeTimer = null;
 let isUnmounted = false;
 
-// =========================================================================
-// SINGLETON TESSERACT WORKER (Hanya inisialisasi 1x di memori -> Super Cepat!)
-// =========================================================================
 let sharedWorkerPromise = null;
 
 async function getFastOcrWorker() {
@@ -87,7 +84,6 @@ async function getFastOcrWorker() {
   return sharedWorkerPromise;
 }
 
-// Pre-warm worker segera saat file dimuat agar saat modal dibuka sudah siap 100%
 getFastOcrWorker().catch(() => {
   sharedWorkerPromise = null;
 });
@@ -112,9 +108,6 @@ function stopAllLoops() {
   }
 }
 
-/**
- * Mengambil hanya area tengah stiker (ROI) + downscale max 880px + kontras tajam
- */
 function buildFastCroppedCanvas(sourceEl, sourceWidth, sourceHeight) {
   const cropW = Math.floor(sourceWidth * 0.88);
   const cropH = Math.floor(sourceHeight * 0.48);
@@ -152,9 +145,6 @@ function emitSuccessAndClose(info) {
   emit("close");
 }
 
-/**
- * Jalur 1: Native BarcodeDetector (< 50 ms jika stiker kaca memiliki barcode VIN)
- */
 function startFastBarcodeDetector() {
   if (!("BarcodeDetector" in window)) return;
 
@@ -171,7 +161,7 @@ function startFastBarcodeDetector() {
           const raw = String(b.rawValue || "")
             .trim()
             .toUpperCase();
-          const extracted = extractStickerInfoFromText(raw, DEFAULT_VIN_MASTER);
+          const extracted = extractStickerInfoFromText(raw);
           if (extracted.vin && extracted.vin.length === 17) {
             statusText.value = `Barcode terbaca instan: ${extracted.vin}`;
             emitSuccessAndClose(extracted);
@@ -187,9 +177,6 @@ function startFastBarcodeDetector() {
   }
 }
 
-/**
- * Jalur 2: Fast Crop OCR (jalan otomatis tiap 1 detik & bisa dipicu tombol manual)
- */
 async function runOcrOnCurrentFrame(isManual = false) {
   if (isProcessing.value || isUnmounted || !videoRef.value) return;
   const video = videoRef.value;
@@ -207,7 +194,7 @@ async function runOcrOnCurrentFrame(isManual = false) {
     const { data } = await worker.recognize(canvas);
     const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
 
-    const extracted = extractStickerInfoFromText(data.text, DEFAULT_VIN_MASTER);
+    const extracted = extractStickerInfoFromText(data.text);
 
     if (extracted.vin && extracted.vin.length === 17) {
       statusText.value = `Terdeteksi (${elapsed} dtk): ${extracted.vin}`;
@@ -251,7 +238,7 @@ async function handleFileUpload(e) {
 
     const worker = await getFastOcrWorker();
     const { data } = await worker.recognize(canvas);
-    const extracted = extractStickerInfoFromText(data.text, DEFAULT_VIN_MASTER);
+    const extracted = extractStickerInfoFromText(data.text);
 
     if (extracted.vin) {
       emitSuccessAndClose(extracted);
