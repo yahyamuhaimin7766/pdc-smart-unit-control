@@ -1,7 +1,10 @@
 <template>
   <div class="app-shell">
+    <!-- Backdrop Layar: Ketuk di mana saja di luar sidebar untuk menutup menu -->
+    <div v-if="mobileMenuOpen" class="mobile-sidebar-backdrop" @click="mobileMenuOpen = false" @touchstart.passive="handleTouchStart" @touchend.passive="handleTouchEnd"></div>
+
     <!-- Sidebar Navigasi -->
-    <aside class="sidebar" :class="{ open: mobileMenuOpen }">
+    <aside class="sidebar" :class="{ open: mobileMenuOpen }" @touchstart.passive="handleTouchStart" @touchend.passive="handleTouchEnd">
       <div class="brand-header">
         <!-- Logo Resmi Astra Daihatsu (public/logo.png + SVG Fallback identik) -->
         <div style="background: #ffffff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2)">
@@ -34,7 +37,7 @@
       <div class="sidebar-footer">
         <div style="font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 6px">USER AKTIF (4 ROLE OPERASIONAL)</div>
         <select v-model="currentUser.role" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: #0f172a; color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 8px">
-          <option value="Security">1. Security (Gate PDC)</option>
+          <option value="Security">1. Security (Gate PDC Sunter)</option>
           <option value="QC">2. QC (Karawang Assy Plant)</option>
           <option value="Transferman">3. Transferman (Out Stockyard)</option>
           <option value="Admin">4. Admin (Full Control & Audit)</option>
@@ -955,11 +958,27 @@ const isDeleting = ref(false);
 const activeTab = ref("dashboard");
 const mobileMenuOpen = ref(false);
 
+const touchStartX = ref(0);
+function handleTouchStart(e) {
+  if (e.touches && e.touches.length > 0) {
+    touchStartX.value = e.touches[0].clientX;
+  }
+}
+function handleTouchEnd(e) {
+  if (!mobileMenuOpen.value) return;
+  if (e.changedTouches && e.changedTouches.length > 0) {
+    const deltaX = e.changedTouches[0].clientX - touchStartX.value;
+    if (deltaX < -50) {
+      mobileMenuOpen.value = false;
+    }
+  }
+}
+
 const selectedVins = ref([]);
 
 const currentUser = reactive({
   role: "Security",
-  pic: "Aep Saepudin",
+  pic: "Andi Wijaya",
 });
 
 const formMasuk = reactive({
@@ -1401,6 +1420,18 @@ onMounted(() => {
 }
 .spin {
   animation: spin 0.9s linear infinite;
+}
+
+.mobile-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1000;
+  backdrop-filter: blur(1px);
+}
+
+.sidebar.open {
+  z-index: 1001 !important;
 }
 
 .row-checkbox {
