@@ -252,7 +252,7 @@
             <History :size="18" color="#003B7E" />
             Aktivitas Pergerakan Unit Terbaru (Log Audit)
           </div>
-          <p class="card-desc">Mencatat setiap input masuk yard, langsung evakuasi (P/C), keluar &amp; hapus oleh Security, QC, Transferman, dan Admin.</p>
+          <p class="card-desc">Mencatat setiap input masuk yard, langsung evakuasi QC (P/C), keluar &amp; hapus oleh Security, QC, Transferman, dan Admin.</p>
           <div class="table-wrap">
             <table>
               <thead>
@@ -435,33 +435,37 @@
       </div>
 
       <!-- =========================================================
-           TAB 2: INPUT UNIT (MASUK STOCKYARD / LANGSUNG EVAKUASI P & C)
+           TAB 2: INPUT UNIT (SECURITY = YARD ONLY | QC = EVAKUASI P/C & YARD)
       ========================================================== -->
       <div v-if="activeTab === 'masuk'">
-        <div class="card" :style="{ borderTop: formMasuk.placementMode === 'EVAKUASI' ? '4px solid #7c3aed' : '4px solid #059669' }">
+        <div class="card" :style="{ borderTop: canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI' ? '4px solid #7c3aed' : '4px solid #059669' }">
           <div
             style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-radius: 9px; margin-bottom: 14px; font-size: 13px"
-            :style="formMasuk.placementMode === 'EVAKUASI' ? { background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#5b21b6' } : { background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46' }"
+            :style="canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI' ? { background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#5b21b6' } : { background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46' }"
           >
             <span>
-              FORMULIR <strong>{{ formMasuk.placementMode === "EVAKUASI" ? "LANGSUNG EVAKUASI (DIRECT OUT)" : "UNIT MASUK STOCKYARD" }}</strong> • Petugas: <strong>{{ currentUser.role.toUpperCase() }} ({{ currentUser.pic }})</strong> —
-              Sumber: <strong>{{ formMasuk.asal }}</strong>
+              FORMULIR
+              <strong>
+                {{ canUseEvakuasi && formMasuk.placementMode === "EVAKUASI" ? "LANGSUNG EVAKUASI (DIRECT OUT)" : "UNIT MASUK STOCKYARD" }}
+              </strong>
+              • Petugas: <strong>{{ currentUser.role.toUpperCase() }} ({{ currentUser.pic }})</strong> — Sumber: <strong>{{ formMasuk.asal }}</strong>
             </span>
             <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; background: #fff" @click="openRoleSwitcher">Salah Role? Ganti</button>
           </div>
 
           <div class="card-title">
-            <Truck v-if="formMasuk.placementMode === 'EVAKUASI'" :size="18" color="#7c3aed" />
+            <Truck v-if="canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI'" :size="18" color="#7c3aed" />
             <ArrowDownToLine v-else :size="18" color="#059669" />
-            {{ formMasuk.placementMode === "EVAKUASI" ? "Input QC Pasca-Accessories → Langsung Evakuasi Ekspedisi (OUT)" : "Input Unit Masuk Parkir Stockyard" }}
+            {{ canUseEvakuasi && formMasuk.placementMode === "EVAKUASI" ? "Input QC Pasca-Accessories → Langsung Evakuasi Ekspedisi (OUT)" : "Input Unit Masuk Parkir Stockyard" }}
           </div>
           <p class="card-desc">
-            <template v-if="formMasuk.placementMode === 'EVAKUASI'">
+            <template v-if="canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI'">
               Unit setelah proses <strong>accessories</strong> otomatis tercatat <strong>LANGSUNG OUT</strong> menuju ekspedisi <strong>PDC Sunter (P)</strong> atau <strong>PDC Cibitung (C)</strong> tanpa masuk ke stok parkir yard.
             </template>
-            <template v-else>
-              <strong>Security</strong> menginput unit dari <strong>PDC Sunter</strong> ke slot parkir yard. Scan OCR otomatis mengisi <strong>VIN</strong>, <strong>Tipe</strong>, <strong>Varian</strong>, dan <strong>Warna</strong>.
+            <template v-else-if="currentUser.role === 'Security'">
+              <strong>Security</strong> menginput unit masuk dari <strong>PDC Sunter</strong> ke slot parkir stockyard (contoh: <strong>5U-30</strong> atau <strong>12S-20</strong>).
             </template>
+            <template v-else> Input unit masuk ke slot parkir stockyard. Scan OCR otomatis mengisi <strong>VIN</strong>, <strong>Tipe</strong>, <strong>Varian</strong>, dan <strong>Warna</strong>. </template>
           </p>
 
           <div v-if="currentUser.role === 'Transferman'" style="padding: 14px; background: #fef3c7; color: #92400e; border-radius: 9px; font-weight: 600; font-size: 13.5px">
@@ -469,9 +473,9 @@
           </div>
 
           <form v-else @submit.prevent="submitUnitMasuk">
-            <!-- PILIHAN JALUR UNIT: LANGSUNG EVAKUASI VS MASUK STOCKYARD -->
-            <div class="placement-mode-box">
-              <div class="placement-mode-label">Pilih Jalur Penempatan Unit:</div>
+            <!-- PILIHAN JALUR EVAKUASI HANYA TAMPIL UNTUK QC & ADMIN (SECURITY TIDAK DIBERI AKSES) -->
+            <div v-if="canUseEvakuasi" class="placement-mode-box">
+              <div class="placement-mode-label">Pilih Jalur Penempatan Unit (Khusus QC):</div>
               <div class="placement-mode-grid">
                 <button type="button" class="mode-choice-btn evakuasi" :class="{ active: formMasuk.placementMode === 'EVAKUASI' }" @click="setPlacementMode('EVAKUASI')">
                   <div class="mode-choice-head">
@@ -479,7 +483,7 @@
                     <span>LANGSUNG EVAKUASI (DIRECT OUT)</span>
                     <span v-if="formMasuk.placementMode === 'EVAKUASI'" class="mode-pill-active">AKTIF</span>
                   </div>
-                  <div class="mode-choice-sub">Wajib untuk unit QC pasca-accessories • Langsung keluar ke <strong>Sunter (P)</strong> / <strong>Cibitung (C)</strong></div>
+                  <div class="mode-choice-sub">Unit pasca-accessories • Langsung keluar ke <strong>Sunter (P)</strong> / <strong>Cibitung (C)</strong></div>
                 </button>
 
                 <button type="button" class="mode-choice-btn yard" :class="{ active: formMasuk.placementMode === 'YARD' }" @click="setPlacementMode('YARD')">
@@ -539,14 +543,14 @@
 
               <div class="form-field">
                 <label>
-                  {{ formMasuk.placementMode === "EVAKUASI" ? "Kode Lokasi Evakuasi (P / C)" : "Lokasi Parkir Stockyard" }}
+                  {{ canUseEvakuasi && formMasuk.placementMode === "EVAKUASI" ? "Kode Lokasi Evakuasi (P / C)" : "Lokasi Parkir Stockyard" }}
                 </label>
                 <input
                   ref="lokasiMasukInputRef"
                   v-model="formMasuk.lokasi"
                   type="text"
                   required
-                  :placeholder="formMasuk.placementMode === 'EVAKUASI' ? 'P (Sunter) atau C (Cibitung)' : 'Contoh: 5U-30 atau 12S-20'"
+                  :placeholder="canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI' ? 'P (Sunter) atau C (Cibitung)' : 'Contoh: 5U-30 atau 12S-20'"
                   class="mono"
                   style="text-transform: uppercase; font-weight: 800"
                   @input="handleLokasiInputSync"
@@ -585,11 +589,15 @@
             </div>
 
             <div style="margin-top: 18px; display: flex; justify-content: flex-end">
-              <button type="submit" class="btn" :class="formMasuk.placementMode === 'EVAKUASI' ? 'btn-evakuasi' : 'btn-primary'" :disabled="isSubmitting">
-                <Truck v-if="formMasuk.placementMode === 'EVAKUASI'" :size="16" />
+              <button type="submit" class="btn" :class="canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI' ? 'btn-evakuasi' : 'btn-primary'" :disabled="isSubmitting">
+                <Truck v-if="canUseEvakuasi && formMasuk.placementMode === 'EVAKUASI'" :size="16" />
                 <PlusCircle v-else :size="16" />
                 {{
-                  isSubmitting ? "Menyimpan..." : formMasuk.placementMode === "EVAKUASI" ? `Simpan & Langsung Evakuasi (${formMasuk.lokasi.trim().toUpperCase() === "C" ? "C - Cibitung" : "P - Sunter"})` : "Simpan Unit Masuk ke Stockyard"
+                  isSubmitting
+                    ? "Menyimpan..."
+                    : canUseEvakuasi && formMasuk.placementMode === "EVAKUASI"
+                    ? `Simpan & Langsung Evakuasi (${formMasuk.lokasi.trim().toUpperCase() === "C" ? "C - Cibitung" : "P - Sunter"})`
+                    : "Simpan Unit Masuk ke Stockyard"
                 }}
               </button>
             </div>
@@ -926,7 +934,7 @@
             <MapPin :size="18" color="#003B7E" />
             Monitoring Slot Lokasi Stockyard &amp; Jalur Evakuasi
           </div>
-          <p class="card-desc">Memantau blok parkir yard (<strong>5U</strong> &amp; <strong>12S</strong>) serta rekap pengiriman langsung evakuasi ekspedisi ke <strong>PDC Sunter (P)</strong> dan <strong>PDC Cibitung (C)</strong>.</p>
+          <p class="card-desc">Memantau blok parkir yard (<strong>5U</strong> &amp; <strong>12S</strong>) serta rekap pengiriman langsung evakuasi ekspedisi QC ke <strong>PDC Sunter (P)</strong> dan <strong>PDC Cibitung (C)</strong>.</p>
 
           <!-- Ringkasan Jalur Evakuasi Langsung Hari Ini -->
           <div class="evak-summary-strip">
@@ -1085,7 +1093,7 @@
                 <FileSpreadsheet :size="18" color="#059669" />
                 Laporan Logistik &amp; Rekonsiliasi Anti-Selisih
               </div>
-              <div style="font-size: 13px; color: #64748b">Mencakup unit Stockyard dan unit Langsung Evakuasi (P = PDC Sunter, C = PDC Cibitung)</div>
+              <div style="font-size: 13px; color: #64748b">Mencakup unit Stockyard dan unit Langsung Evakuasi QC (P = PDC Sunter, C = PDC Cibitung)</div>
             </div>
 
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
@@ -1167,7 +1175,7 @@
       </div>
     </main>
 
-    <!-- MODAL OCR SCANNER -->
+    <!-- MODAL OCR SCANNER (SISTEM SCANNING UTUH TIDAK DIUBAH) -->
     <VinScannerModal v-if="showOcrModal" @close="showOcrModal = false" @detected="handleOcrDetected" />
 
     <!-- MODAL KONFIGURASI URL APPS SCRIPT -->
@@ -1257,9 +1265,9 @@ const selectedVins = ref([]);
 const roleOptions = [
   {
     role: "Security",
-    tag: "UNIT MASUK",
+    tag: "UNIT MASUK YARD",
     title: "1. Security (Gate PDC)",
-    desc: "Input unit masuk dari PDC Sunter ke Stockyard",
+    desc: "Khusus input unit masuk dari PDC Sunter ke Stockyard",
     color: "#059669",
     bg: "#ecfdf5",
   },
@@ -1314,6 +1322,9 @@ const currentUser = reactive({
   pic: savedSession ? savedSession.pic : "",
 });
 
+// Hak akses evakuasi (P / C) HANYA diberikan kepada QC (dan Admin), Security TIDAK diberi akses
+const canUseEvakuasi = computed(() => currentUser.role === "QC" || currentUser.role === "Admin");
+
 const activeRoleMeta = computed(() => {
   return (
     roleOptions.find((r) => r.role === currentUser.role) || {
@@ -1340,6 +1351,10 @@ const formKeluar = reactive({
 });
 
 function setPlacementMode(mode) {
+  if (!canUseEvakuasi.value) {
+    formMasuk.placementMode = "YARD";
+    return;
+  }
   formMasuk.placementMode = mode;
   const currentLoc = formMasuk.lokasi.trim().toUpperCase();
   if (mode === "EVAKUASI") {
@@ -1352,11 +1367,16 @@ function setPlacementMode(mode) {
 }
 
 function selectEvakuasiTarget(code) {
+  if (!canUseEvakuasi.value) return;
   formMasuk.placementMode = "EVAKUASI";
   formMasuk.lokasi = code;
 }
 
 function handleLokasiInputSync() {
+  if (!canUseEvakuasi.value) {
+    formMasuk.placementMode = "YARD";
+    return;
+  }
   const loc = formMasuk.lokasi.trim().toUpperCase();
   if (loc === "P" || loc === "C") {
     formMasuk.placementMode = "EVAKUASI";
@@ -1379,6 +1399,8 @@ function applyRoleDefaultsAndRoute(role) {
   } else if (role === "Transferman") {
     activeTab.value = "keluar";
   } else {
+    formMasuk.placementMode = "YARD";
+    formMasuk.lokasi = "";
     activeTab.value = "dashboard";
   }
 }
@@ -1803,7 +1825,7 @@ function handleOcrDetected(payload) {
       vinAutoDetectedBadge.value = true;
     }
     nextTick(() => {
-      if (lokasiMasukInputRef.value && formMasuk.placementMode === "YARD") {
+      if (lokasiMasukInputRef.value && (!canUseEvakuasi.value || formMasuk.placementMode === "YARD")) {
         lokasiMasukInputRef.value.focus();
       }
     });
@@ -1830,7 +1852,14 @@ async function submitUnitMasuk() {
 
   const cleanVin = formMasuk.vin.trim().toUpperCase();
   const cleanLokasi = formMasuk.lokasi.trim().toUpperCase();
-  const isEvakuasi = formMasuk.placementMode === "EVAKUASI" || cleanLokasi === "P" || cleanLokasi === "C";
+
+  // Tolak keras jika Security mencoba menginput lokasi evakuasi P atau C
+  if (!canUseEvakuasi.value && (cleanLokasi === "P" || cleanLokasi === "C")) {
+    triggerToast("Akses ditolak: Security tidak memiliki akses Langsung Evakuasi (P/C). Hanya QC yang diizinkan.", "error");
+    return;
+  }
+
+  const isEvakuasi = canUseEvakuasi.value && (formMasuk.placementMode === "EVAKUASI" || cleanLokasi === "P" || cleanLokasi === "C");
 
   if (isEvakuasi && cleanLokasi !== "P" && cleanLokasi !== "C") {
     triggerToast("Untuk Langsung Evakuasi, pilih lokasi P (PDC Sunter) atau C (PDC Cibitung).", "error");
