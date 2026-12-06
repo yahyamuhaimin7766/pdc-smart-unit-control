@@ -1258,7 +1258,7 @@ const roleOptions = [
   {
     role: "Security",
     tag: "UNIT MASUK",
-    title: "1. Security (Gate PDC Sunter)",
+    title: "1. Security (Gate PDC)",
     desc: "Input unit masuk dari PDC Sunter ke Stockyard",
     color: "#059669",
     bg: "#ecfdf5",
