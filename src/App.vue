@@ -175,16 +175,20 @@
               <ArrowDownToLine :size="18" color="#059669" />
             </div>
             <div class="kpi-value" style="color: #059669">{{ todayInCount }}</div>
-            <div class="kpi-foot">Total kumulatif masuk: {{ units.length }} unit</div>
+            <div class="kpi-foot">
+              Yard: <strong>{{ todayYardInCount }}</strong> • Langsung Evakuasi: <strong>{{ todayEvakuasiStats.total }}</strong>
+            </div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-header">
-              <span>Unit Keluar (Hari Ini)</span>
-              <ArrowUpFromLine :size="18" color="#475569" />
+              <span>Unit Keluar / Evakuasi (Hari Ini)</span>
+              <Truck :size="18" color="#7c3aed" />
             </div>
-            <div class="kpi-value">{{ todayOutCount }}</div>
-            <div class="kpi-foot">Total kumulatif keluar: {{ outUnits.length }} unit</div>
+            <div class="kpi-value" style="color: #7c3aed">{{ todayOutCount }}</div>
+            <div class="kpi-foot">
+              Evakuasi Sunter (P): <strong>{{ todayEvakuasiStats.sunter }}</strong> • Cibitung (C): <strong>{{ todayEvakuasiStats.cibitung }}</strong>
+            </div>
           </div>
 
           <div class="kpi-card" :class="{ 'alert-card': overAgingUnits.length > 0 }">
@@ -248,7 +252,7 @@
             <History :size="18" color="#003B7E" />
             Aktivitas Pergerakan Unit Terbaru (Log Audit)
           </div>
-          <p class="card-desc">Mencatat setiap input masuk, keluar &amp; hapus oleh Security, QC, Transferman, dan Admin.</p>
+          <p class="card-desc">Mencatat setiap input masuk yard, langsung evakuasi (P/C), keluar &amp; hapus oleh Security, QC, Transferman, dan Admin.</p>
           <div class="table-wrap">
             <table>
               <thead>
@@ -256,7 +260,7 @@
                   <th>Waktu</th>
                   <th>Aksi</th>
                   <th>Nomor VIN</th>
-                  <th>Lokasi</th>
+                  <th>Lokasi / Kode</th>
                   <th>Asal / Tujuan</th>
                   <th>Petugas (Role)</th>
                 </tr>
@@ -265,15 +269,19 @@
                 <tr v-if="logs.length === 0">
                   <td colspan="6" style="text-align: center; color: #64748b; padding: 20px">Belum ada aktivitas pergerakan unit tercatat.</td>
                 </tr>
-                <tr v-for="log in logs.slice(0, 10)" :key="log.id">
+                <tr v-for="log in logs.slice(0, 12)" :key="log.id">
                   <td>{{ formatDateTime(log.timestamp) }}</td>
                   <td>
-                    <span class="badge" :class="log.aksi === 'UNIT_MASUK' ? 'badge-stock' : log.aksi === 'HAPUS_UNIT' ? 'badge-danger' : 'badge-out'">
-                      {{ log.aksi === "UNIT_MASUK" ? "MASUK" : log.aksi === "HAPUS_UNIT" ? "HAPUS" : "KELUAR" }}
+                    <span class="badge" :class="getLogBadgeClass(log)">
+                      {{ getLogActionLabel(log) }}
                     </span>
                   </td>
                   <td class="mono" style="font-weight: 700">{{ log.vin }}</td>
-                  <td class="mono">{{ log.lokasi }}</td>
+                  <td class="mono">
+                    <span v-if="log.lokasi === 'P'" class="badge badge-evak-p">P • SUNTER</span>
+                    <span v-else-if="log.lokasi === 'C'" class="badge badge-evak-c">C • CIBITUNG</span>
+                    <span v-else>{{ log.lokasi }}</span>
+                  </td>
                   <td>{{ log.asalTujuan }}</td>
                   <td>
                     <strong>{{ log.role }}</strong> — {{ log.pic }}
@@ -292,14 +300,14 @@
         <div class="card">
           <div class="card-title">
             <Search :size="18" color="#003B7E" />
-            Cari &amp; Lacak Posisi Unit (VIN / Lokasi / Model)
+            Cari &amp; Lacak Posisi Unit (VIN / Lokasi / Kode Evakuasi)
           </div>
-          <p class="card-desc">Gunakan halaman ini khusus untuk <strong>mengecek status &amp; lokasi parkir unit</strong> (bukan untuk menginput unit masuk atau keluar).</p>
+          <p class="card-desc">Ketik atau scan VIN, kode slot parkir (misal <strong>5U-30</strong>), atau kode evakuasi (<strong>P</strong> untuk Sunter / <strong>C</strong> untuk Cibitung).</p>
 
           <form style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px" @submit.prevent="executeVinSearch()">
             <div class="input-group" style="flex: 1; min-width: 220px">
               <Search :size="16" class="input-icon" />
-              <input v-model="searchVinQuery" type="text" placeholder="Ketik / Scan VIN atau Lokasi (misal 5U-30)..." class="mono" style="text-transform: uppercase" />
+              <input v-model="searchVinQuery" type="text" placeholder="Ketik / Scan VIN, Lokasi (5U-30), atau P / C..." class="mono" style="text-transform: uppercase" />
             </div>
             <button type="button" class="btn btn-ocr" title="Scan VIN via Kamera OCR" @click="openOcrFor('search')"><Camera :size="16" /> Scan OCR</button>
             <button type="submit" class="btn btn-primary"><Search :size="16" /> Cari Unit</button>
@@ -329,7 +337,7 @@
             </div>
 
             <div v-if="searchedUnitResult.notFound" style="margin-top: 12px; color: #b91c1c; font-weight: 700; font-size: 13.5px">
-              Unit dengan kata kunci tersebut tidak ditemukan di database stokyard, namun teridentifikasi sebagai tipe
+              Unit dengan kata kunci tersebut tidak ditemukan di database, namun teridentifikasi sebagai tipe
               <strong>{{ searchedUnitResult.model }} ({{ searchedUnitResult.varian }})</strong>
               <span v-if="searchedUnitResult.warna">
                 warna <strong>{{ searchedUnitResult.warna }}</strong></span
@@ -340,30 +348,33 @@
               <div>
                 <div style="font-size: 11px; color: #64748b; font-weight: 700">STATUS UNIT</div>
                 <div style="margin-top: 4px">
-                  <span class="badge" :class="searchedUnitResult.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
-                    {{ searchedUnitResult.status === "IN_STOCK" ? "IN STOCK (STOCKYARD)" : "SUDAH KELUAR (OUT)" }}
+                  <span class="badge" :class="getUnitStatusBadgeClass(searchedUnitResult)">
+                    {{ getUnitStatusText(searchedUnitResult) }}
                   </span>
                 </div>
               </div>
 
               <div>
-                <div style="font-size: 11px; color: #64748b; font-weight: 700">LOKASI STOCKYARD</div>
-                <div class="mono" style="font-size: 18px; font-weight: 800; color: #003b7e; margin-top: 2px">
-                  {{ searchedUnitResult.lokasi }}
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">LOKASI / JALUR EVAKUASI</div>
+                <div class="mono" style="font-size: 16px; font-weight: 800; color: #003b7e; margin-top: 2px">
+                  {{ formatLokasiDisplay(searchedUnitResult.lokasi) }}
                 </div>
               </div>
 
               <div>
-                <div style="font-size: 11px; color: #64748b; font-weight: 700">TANGGAL MASUK</div>
-                <div style="font-size: 14px; font-weight: 700; margin-top: 3px">
-                  {{ formatDate(searchedUnitResult.tanggalMasuk) }}
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">WAKTU INPUT / KELUAR</div>
+                <div style="font-size: 13.5px; font-weight: 700; margin-top: 3px">
+                  {{ formatDateTime(searchedUnitResult.tanggalMasuk) }}
                 </div>
               </div>
 
               <div>
-                <div style="font-size: 11px; color: #64748b; font-weight: 700">AGING PENYIMPANAN</div>
+                <div style="font-size: 11px; color: #64748b; font-weight: 700">TUJUAN / AGING</div>
                 <div style="margin-top: 3px">
-                  <span class="badge" :class="getAgingDays(searchedUnitResult) > 30 ? 'badge-danger' : getAgingDays(searchedUnitResult) >= 21 ? 'badge-warn' : 'badge-blue'">
+                  <span v-if="isDirectEvakuasiUnit(searchedUnitResult)" class="badge badge-evak-p">
+                    {{ searchedUnitResult.tujuanKeluar || formatLokasiDisplay(searchedUnitResult.lokasi) }}
+                  </span>
+                  <span v-else class="badge" :class="getAgingDays(searchedUnitResult) > 30 ? 'badge-danger' : getAgingDays(searchedUnitResult) >= 21 ? 'badge-warn' : 'badge-blue'">
                     {{ getAgingDays(searchedUnitResult) }} Hari
                     {{ getAgingDays(searchedUnitResult) > 30 ? "(OVER LIMIT >30 HARI!)" : "" }}
                   </span>
@@ -380,22 +391,24 @@
             <table>
               <thead>
                 <tr>
-                  <th>Lokasi</th>
+                  <th>Lokasi / Kode</th>
                   <th>VIN</th>
                   <th>Model &amp; Varian</th>
                   <th>Warna</th>
                   <th>Asal</th>
                   <th>Status</th>
-                  <th>Aging</th>
+                  <th>Keterangan / Aging</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-if="matchingUnitsList.length === 0">
                   <td colspan="7" style="text-align: center; color: #64748b; padding: 20px">Tidak ada unit yang cocok dengan pencarian "{{ searchVinQuery }}".</td>
                 </tr>
-                <tr v-for="u in matchingUnitsList.slice(0, 30)" :key="u.vin + u.tanggalMasuk" style="cursor: pointer" @click="searchedUnitResult = u">
+                <tr v-for="u in matchingUnitsList.slice(0, 35)" :key="u.vin + u.tanggalMasuk" style="cursor: pointer" @click="searchedUnitResult = u">
                   <td>
-                    <span class="badge badge-blue mono">{{ u.lokasi }}</span>
+                    <span class="badge mono" :class="getLokasiBadgeClass(u.lokasi)">
+                      {{ formatLokasiDisplay(u.lokasi) }}
+                    </span>
                   </td>
                   <td class="mono" style="font-weight: 700">{{ u.vin }}</td>
                   <td>
@@ -404,11 +417,16 @@
                   <td>{{ u.warna }}</td>
                   <td>{{ u.asal }}</td>
                   <td>
-                    <span class="badge" :class="u.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
-                      {{ u.status }}
+                    <span class="badge" :class="getUnitStatusBadgeClass(u)">
+                      {{ getUnitStatusShort(u) }}
                     </span>
                   </td>
-                  <td>{{ getAgingDays(u) }} Hari</td>
+                  <td>
+                    <span v-if="isDirectEvakuasiUnit(u)" style="font-size: 12px; font-weight: 700; color: #5b21b6">
+                      {{ u.tujuanKeluar || "Langsung Evakuasi" }}
+                    </span>
+                    <span v-else>{{ getAgingDays(u) }} Hari</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -417,41 +435,33 @@
       </div>
 
       <!-- =========================================================
-           TAB 2: UNIT MASUK (HANYA SECURITY, QC & ADMIN)
+           TAB 2: INPUT UNIT (MASUK STOCKYARD / LANGSUNG EVAKUASI P & C)
       ========================================================== -->
       <div v-if="activeTab === 'masuk'">
-        <div class="card" style="border-top: 4px solid #059669">
+        <div class="card" :style="{ borderTop: formMasuk.placementMode === 'EVAKUASI' ? '4px solid #7c3aed' : '4px solid #059669' }">
           <div
-            style="
-              display: flex;
-              flex-wrap: wrap;
-              align-items: center;
-              justify-content: space-between;
-              gap: 8px;
-              background: #ecfdf5;
-              border: 1px solid #a7f3d0;
-              color: #065f46;
-              padding: 10px 14px;
-              border-radius: 9px;
-              margin-bottom: 14px;
-              font-size: 13px;
-            "
+            style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-radius: 9px; margin-bottom: 14px; font-size: 13px"
+            :style="formMasuk.placementMode === 'EVAKUASI' ? { background: '#f5f3ff', border: '1px solid #ddd6fe', color: '#5b21b6' } : { background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46' }"
           >
             <span>
-              FORMULIR <strong>UNIT MASUK</strong> • Anda bertugas sebagai
-              <strong>{{ currentUser.role.toUpperCase() }} ({{ currentUser.pic }})</strong>
-              — Sumber: <strong>{{ formMasuk.asal }}</strong>
+              FORMULIR <strong>{{ formMasuk.placementMode === "EVAKUASI" ? "LANGSUNG EVAKUASI (DIRECT OUT)" : "UNIT MASUK STOCKYARD" }}</strong> • Petugas: <strong>{{ currentUser.role.toUpperCase() }} ({{ currentUser.pic }})</strong> —
+              Sumber: <strong>{{ formMasuk.asal }}</strong>
             </span>
             <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; background: #fff" @click="openRoleSwitcher">Salah Role? Ganti</button>
           </div>
 
           <div class="card-title">
-            <ArrowDownToLine :size="18" color="#059669" />
-            Input Unit Masuk ke Stockyard
+            <Truck v-if="formMasuk.placementMode === 'EVAKUASI'" :size="18" color="#7c3aed" />
+            <ArrowDownToLine v-else :size="18" color="#059669" />
+            {{ formMasuk.placementMode === "EVAKUASI" ? "Input QC Pasca-Accessories → Langsung Evakuasi Ekspedisi (OUT)" : "Input Unit Masuk Parkir Stockyard" }}
           </div>
           <p class="card-desc">
-            <strong>Security</strong> menginput unit dari <strong>PDC Sunter</strong>. <strong>QC</strong> menginput unit dari <strong>Karawang Assy Plant</strong>. Scan OCR pada stiker kaca otomatis mengisi <strong>VIN</strong>,
-            <strong>Tipe</strong>, <strong>Varian</strong>, dan <strong>Warna</strong>.
+            <template v-if="formMasuk.placementMode === 'EVAKUASI'">
+              Unit setelah proses <strong>accessories</strong> otomatis tercatat <strong>LANGSUNG OUT</strong> menuju ekspedisi <strong>PDC Sunter (P)</strong> atau <strong>PDC Cibitung (C)</strong> tanpa masuk ke stok parkir yard.
+            </template>
+            <template v-else>
+              <strong>Security</strong> menginput unit dari <strong>PDC Sunter</strong> ke slot parkir yard. Scan OCR otomatis mengisi <strong>VIN</strong>, <strong>Tipe</strong>, <strong>Varian</strong>, dan <strong>Warna</strong>.
+            </template>
           </p>
 
           <div v-if="currentUser.role === 'Transferman'" style="padding: 14px; background: #fef3c7; color: #92400e; border-radius: 9px; font-weight: 600; font-size: 13.5px">
@@ -459,6 +469,52 @@
           </div>
 
           <form v-else @submit.prevent="submitUnitMasuk">
+            <!-- PILIHAN JALUR UNIT: LANGSUNG EVAKUASI VS MASUK STOCKYARD -->
+            <div class="placement-mode-box">
+              <div class="placement-mode-label">Pilih Jalur Penempatan Unit:</div>
+              <div class="placement-mode-grid">
+                <button type="button" class="mode-choice-btn evakuasi" :class="{ active: formMasuk.placementMode === 'EVAKUASI' }" @click="setPlacementMode('EVAKUASI')">
+                  <div class="mode-choice-head">
+                    <Truck :size="16" />
+                    <span>LANGSUNG EVAKUASI (DIRECT OUT)</span>
+                    <span v-if="formMasuk.placementMode === 'EVAKUASI'" class="mode-pill-active">AKTIF</span>
+                  </div>
+                  <div class="mode-choice-sub">Wajib untuk unit QC pasca-accessories • Langsung keluar ke <strong>Sunter (P)</strong> / <strong>Cibitung (C)</strong></div>
+                </button>
+
+                <button type="button" class="mode-choice-btn yard" :class="{ active: formMasuk.placementMode === 'YARD' }" @click="setPlacementMode('YARD')">
+                  <div class="mode-choice-head">
+                    <Warehouse :size="16" />
+                    <span>MASUK STOCKYARD (IN STOCK)</span>
+                    <span v-if="formMasuk.placementMode === 'YARD'" class="mode-pill-active yard">AKTIF</span>
+                  </div>
+                  <div class="mode-choice-sub">Unit parkir di blok stockyard (contoh: <strong>5U-30</strong>, <strong>12S-20</strong>)</div>
+                </button>
+              </div>
+
+              <!-- TOMBOL CEPAT TUJUAN EVAKUASI: P (SUNTER) & C (CIBITUNG) -->
+              <div v-if="formMasuk.placementMode === 'EVAKUASI'" class="evakuasi-target-panel">
+                <div style="font-size: 11.5px; font-weight: 800; color: #5b21b6; text-transform: uppercase; margin-bottom: 8px">Pilih Tujuan Ekspedisi Evakuasi (Kode Lokasi Otomatis):</div>
+                <div class="evakuasi-target-grid">
+                  <button type="button" class="evak-dest-btn sunter" :class="{ selected: formMasuk.lokasi.trim().toUpperCase() === 'P' }" @click="selectEvakuasiTarget('P')">
+                    <span class="evak-code-badge">P</span>
+                    <div style="text-align: left">
+                      <div style="font-size: 13.5px; font-weight: 800">EVAKUASI PDC SUNTER</div>
+                      <div style="font-size: 11.5px; opacity: 0.85">Lokasi: <strong>P</strong> • Status langsung <strong>OUT</strong></div>
+                    </div>
+                  </button>
+
+                  <button type="button" class="evak-dest-btn cibitung" :class="{ selected: formMasuk.lokasi.trim().toUpperCase() === 'C' }" @click="selectEvakuasiTarget('C')">
+                    <span class="evak-code-badge cibitung">C</span>
+                    <div style="text-align: left">
+                      <div style="font-size: 13.5px; font-weight: 800">EVAKUASI PDC CIBITUNG</div>
+                      <div style="font-size: 11.5px; opacity: 0.85">Lokasi: <strong>C</strong> • Status langsung <strong>OUT</strong></div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div class="form-grid">
               <div class="form-field">
                 <label>Sumber / Asal Unit</label>
@@ -482,8 +538,19 @@
               </div>
 
               <div class="form-field">
-                <label>Lokasi Parkir Stockyard</label>
-                <input ref="lokasiMasukInputRef" v-model="formMasuk.lokasi" type="text" required placeholder="Contoh: 5U-30 atau 12S-20" class="mono" style="text-transform: uppercase" />
+                <label>
+                  {{ formMasuk.placementMode === "EVAKUASI" ? "Kode Lokasi Evakuasi (P / C)" : "Lokasi Parkir Stockyard" }}
+                </label>
+                <input
+                  ref="lokasiMasukInputRef"
+                  v-model="formMasuk.lokasi"
+                  type="text"
+                  required
+                  :placeholder="formMasuk.placementMode === 'EVAKUASI' ? 'P (Sunter) atau C (Cibitung)' : 'Contoh: 5U-30 atau 12S-20'"
+                  class="mono"
+                  style="text-transform: uppercase; font-weight: 800"
+                  @input="handleLokasiInputSync"
+                />
               </div>
 
               <div class="form-field">
@@ -518,18 +585,21 @@
             </div>
 
             <div style="margin-top: 18px; display: flex; justify-content: flex-end">
-              <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
-                <PlusCircle :size="16" />
-                {{ isSubmitting ? "Menyimpan..." : "Simpan Unit Masuk ke Stockyard" }}
+              <button type="submit" class="btn" :class="formMasuk.placementMode === 'EVAKUASI' ? 'btn-evakuasi' : 'btn-primary'" :disabled="isSubmitting">
+                <Truck v-if="formMasuk.placementMode === 'EVAKUASI'" :size="16" />
+                <PlusCircle v-else :size="16" />
+                {{
+                  isSubmitting ? "Menyimpan..." : formMasuk.placementMode === "EVAKUASI" ? `Simpan & Langsung Evakuasi (${formMasuk.lokasi.trim().toUpperCase() === "C" ? "C - Cibitung" : "P - Sunter"})` : "Simpan Unit Masuk ke Stockyard"
+                }}
               </button>
             </div>
           </form>
         </div>
 
-        <!-- Riwayat Unit Masuk -->
+        <!-- Riwayat Input Unit (Masuk Yard & Langsung Evakuasi) -->
         <div class="card">
           <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px">
-            <div class="card-title" style="margin-bottom: 0">Daftar Riwayat Unit Masuk</div>
+            <div class="card-title" style="margin-bottom: 0">Daftar Riwayat Input Unit (Stockyard &amp; Langsung Evakuasi)</div>
 
             <div v-if="selectedVins.length > 0" class="bulk-bar">
               <span
@@ -550,21 +620,21 @@
                   <th style="width: 38px; text-align: center">
                     <input type="checkbox" class="row-checkbox" :checked="isAllSelected(units)" :disabled="units.length === 0" title="Pilih Semua" @change="toggleSelectAll(units)" />
                   </th>
-                  <th>Tanggal Masuk</th>
+                  <th>Waktu Input</th>
                   <th>VIN</th>
                   <th>Model</th>
                   <th>Varian</th>
                   <th>Warna</th>
                   <th>Asal Unit</th>
-                  <th>Lokasi</th>
+                  <th>Lokasi / Kode</th>
                   <th>Status</th>
-                  <th>PIC Masuk</th>
+                  <th>PIC</th>
                   <th style="width: 60px; text-align: center">Hapus</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-if="units.length === 0">
-                  <td colspan="11" style="text-align: center; color: #64748b; padding: 20px">Belum ada data unit masuk.</td>
+                  <td colspan="11" style="text-align: center; color: #64748b; padding: 20px">Belum ada data unit.</td>
                 </tr>
                 <tr v-for="u in units" :key="u.vin + u.tanggalMasuk" :class="{ 'row-selected': selectedVins.includes(u.vin) }">
                   <td style="text-align: center">
@@ -583,11 +653,13 @@
                   </td>
                   <td>{{ u.asal }}</td>
                   <td class="mono">
-                    <strong>{{ u.lokasi }}</strong>
+                    <span class="badge" :class="getLokasiBadgeClass(u.lokasi)">
+                      {{ formatLokasiDisplay(u.lokasi) }}
+                    </span>
                   </td>
                   <td>
-                    <span class="badge" :class="u.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
-                      {{ u.status }}
+                    <span class="badge" :class="getUnitStatusBadgeClass(u)">
+                      {{ getUnitStatusShort(u) }}
                     </span>
                   </td>
                   <td>{{ u.picMasuk }}</td>
@@ -635,10 +707,13 @@
             <ArrowUpFromLine :size="18" color="#E60012" />
             Input Unit Keluar dari Stockyard (Khusus Transferman)
           </div>
-          <p class="card-desc">Pilih unit berdasarkan <strong>Lokasi Stockyard</strong> (misal 5U-30) atau scan VIN setelah unit diambil dari lapangan.</p>
+          <p class="card-desc">
+            Untuk pengeluaran unit yang sebelumnya parkir di <strong>Stockyard</strong>. (Unit QC yang langsung evakuasi ke <strong>P</strong> / <strong>C</strong> sudah otomatis berstatus <strong>OUT</strong> saat diinput QC).
+          </p>
 
           <div v-if="currentUser.role === 'Security' || currentUser.role === 'QC'" style="padding: 14px; background: #fef3c7; color: #92400e; border-radius: 9px; font-weight: 600; font-size: 13.5px">
-            Role Anda saat ini adalah <strong>{{ currentUser.role }}</strong> (khusus menu <em>Unit Masuk</em>). Klik <strong>Ganti Role</strong> di atas untuk beralih ke <strong>Transferman</strong>.
+            Role Anda saat ini adalah <strong>{{ currentUser.role }}</strong
+            >. Klik <strong>Ganti Role</strong> di atas untuk beralih ke <strong>Transferman</strong>.
           </div>
 
           <form v-else @submit.prevent="submitUnitKeluar">
@@ -663,7 +738,7 @@
 
               <div class="form-field">
                 <label>Tujuan Pengiriman / Gate Out</label>
-                <input v-model="formKeluar.tujuan" type="text" required placeholder="Contoh: Car Carrier / Dealer / PDI Out" />
+                <input v-model="formKeluar.tujuan" type="text" required placeholder="Contoh: Car Carrier / Ekspedisi PDC Sunter / Dealer" />
               </div>
 
               <div class="form-field">
@@ -689,7 +764,7 @@
 
         <div class="card">
           <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px">
-            <div class="card-title" style="margin-bottom: 0">Riwayat Unit Keluar</div>
+            <div class="card-title" style="margin-bottom: 0">Riwayat Unit Keluar &amp; Evakuasi Langsung</div>
 
             <div v-if="selectedVins.length > 0" class="bulk-bar">
               <span
@@ -714,9 +789,9 @@
                   <th>VIN</th>
                   <th>Model &amp; Varian</th>
                   <th>Warna</th>
-                  <th>Dari Lokasi</th>
+                  <th>Lokasi / Kode</th>
                   <th>Tujuan</th>
-                  <th>Total Aging</th>
+                  <th>Aging</th>
                   <th>PIC Keluar</th>
                   <th style="width: 60px; text-align: center">Hapus</th>
                 </tr>
@@ -725,20 +800,24 @@
                 <tr v-if="outUnits.length === 0">
                   <td colspan="10" style="text-align: center; color: #64748b; padding: 20px">Belum ada unit keluar.</td>
                 </tr>
-                <tr v-for="u in outUnits" :key="u.vin + u.tanggalKeluar" :class="{ 'row-selected': selectedVins.includes(u.vin) }">
+                <tr v-for="u in outUnits" :key="u.vin + (u.tanggalKeluar || u.tanggalMasuk)" :class="{ 'row-selected': selectedVins.includes(u.vin) }">
                   <td style="text-align: center">
                     <input type="checkbox" class="row-checkbox" :checked="selectedVins.includes(u.vin)" @change="toggleSelectVin(u.vin)" />
                   </td>
-                  <td>{{ formatDateTime(u.tanggalKeluar) }}</td>
+                  <td>{{ formatDateTime(u.tanggalKeluar || u.tanggalMasuk) }}</td>
                   <td class="mono" style="font-weight: 700">{{ u.vin }}</td>
                   <td>
                     <strong>{{ u.model }}</strong> {{ u.varian }}
                   </td>
                   <td>{{ u.warna }}</td>
-                  <td class="mono">{{ u.lokasi }}</td>
-                  <td>{{ u.tujuanKeluar }}</td>
+                  <td class="mono">
+                    <span class="badge" :class="getLokasiBadgeClass(u.lokasi)">
+                      {{ formatLokasiDisplay(u.lokasi) }}
+                    </span>
+                  </td>
+                  <td>{{ u.tujuanKeluar || "-" }}</td>
                   <td>{{ getAgingDays(u) }} Hari</td>
-                  <td>{{ u.picKeluar }}</td>
+                  <td>{{ u.picKeluar || u.picMasuk }}</td>
                   <td style="text-align: center">
                     <button type="button" class="btn-icon-delete" title="Hapus data unit ini" :disabled="isDeleting" @click="deleteSingleUnit(u)">
                       <Trash2 :size="15" />
@@ -758,8 +837,8 @@
         <div class="card">
           <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px">
             <div>
-              <div class="card-title">Monitoring Stok Unit Aktif ({{ filteredStock.length }} Unit)</div>
-              <div style="font-size: 13px; color: #64748b">Diurutkan berdasarkan Aging terlama (FIFO)</div>
+              <div class="card-title">Monitoring Stok Unit Aktif di Yard ({{ filteredStock.length }} Unit)</div>
+              <div style="font-size: 13px; color: #64748b">Hanya unit berstatus IN STOCK di yard (unit langsung evakuasi P/C otomatis OUT)</div>
             </div>
 
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
@@ -802,7 +881,7 @@
               </thead>
               <tbody>
                 <tr v-if="filteredStock.length === 0">
-                  <td colspan="10" style="text-align: center; color: #64748b; padding: 20px">Stok unit aktif masih kosong.</td>
+                  <td colspan="10" style="text-align: center; color: #64748b; padding: 20px">Stok unit aktif di stockyard masih kosong.</td>
                 </tr>
                 <tr v-for="u in filteredStock" :key="u.vin" :class="{ 'row-selected': selectedVins.includes(u.vin) }">
                   <td style="text-align: center">
@@ -839,15 +918,46 @@
       </div>
 
       <!-- =========================================================
-           TAB 5: LOKASI STOCKYARD MAP (5U-30, 12S-20, DLL)
+           TAB 5: LOKASI STOCKYARD MAP & RINGKASAN EVAKUASI P / C
       ========================================================== -->
       <div v-if="activeTab === 'lokasi'">
         <div class="card">
           <div class="card-title">
             <MapPin :size="18" color="#003B7E" />
-            Monitoring Slot Lokasi Stockyard
+            Monitoring Slot Lokasi Stockyard &amp; Jalur Evakuasi
           </div>
-          <p class="card-desc">Memantau ketersediaan blok parkir secara real-time (contoh blok <strong>5U</strong> &amp; <strong>12S</strong>) agar tidak terjadi selisih fisik saat pengambilan unit.</p>
+          <p class="card-desc">Memantau blok parkir yard (<strong>5U</strong> &amp; <strong>12S</strong>) serta rekap pengiriman langsung evakuasi ekspedisi ke <strong>PDC Sunter (P)</strong> dan <strong>PDC Cibitung (C)</strong>.</p>
+
+          <!-- Ringkasan Jalur Evakuasi Langsung Hari Ini -->
+          <div class="evak-summary-strip">
+            <div class="evak-strip-card sunter">
+              <div style="display: flex; align-items: center; gap: 10px">
+                <span class="evak-code-badge">P</span>
+                <div>
+                  <div style="font-size: 12px; font-weight: 800; color: #5b21b6">JALUR EVAKUASI PDC SUNTER</div>
+                  <div style="font-size: 12px; color: #475569">Direct Out Pasca-Accessories QC</div>
+                </div>
+              </div>
+              <div style="text-align: right">
+                <div style="font-size: 20px; font-weight: 900; color: #5b21b6">{{ todayEvakuasiStats.sunter }} Unit</div>
+                <div style="font-size: 11px; color: #64748b">Hari ini (Total: {{ totalEvakuasiStats.sunter }})</div>
+              </div>
+            </div>
+
+            <div class="evak-strip-card cibitung">
+              <div style="display: flex; align-items: center; gap: 10px">
+                <span class="evak-code-badge cibitung">C</span>
+                <div>
+                  <div style="font-size: 12px; font-weight: 800; color: #9a3412">JALUR EVAKUASI PDC CIBITUNG</div>
+                  <div style="font-size: 12px; color: #475569">Direct Out Pasca-Accessories QC</div>
+                </div>
+              </div>
+              <div style="text-align: right">
+                <div style="font-size: 20px; font-weight: 900; color: #9a3412">{{ todayEvakuasiStats.cibitung }} Unit</div>
+                <div style="font-size: 11px; color: #64748b">Hari ini (Total: {{ totalEvakuasiStats.cibitung }})</div>
+              </div>
+            </div>
+          </div>
 
           <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; font-size: 12.5px">
             <span class="badge badge-blue">Biru: Slot Terisi (Normal)</span>
@@ -975,7 +1085,7 @@
                 <FileSpreadsheet :size="18" color="#059669" />
                 Laporan Logistik &amp; Rekonsiliasi Anti-Selisih
               </div>
-              <div style="font-size: 13px; color: #64748b">Pilih data untuk dihapus atau unduh laporan lengkap untuk audit Admin</div>
+              <div style="font-size: 13px; color: #64748b">Mencakup unit Stockyard dan unit Langsung Evakuasi (P = PDC Sunter, C = PDC Cibitung)</div>
             </div>
 
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
@@ -1006,12 +1116,12 @@
                   <th>Varian</th>
                   <th>Warna</th>
                   <th>Asal</th>
-                  <th>Lokasi</th>
+                  <th>Lokasi / Kode</th>
                   <th>Status</th>
                   <th>Tgl Masuk</th>
                   <th>PIC Masuk</th>
                   <th>Tgl Keluar</th>
-                  <th>Aging</th>
+                  <th>Tujuan</th>
                   <th style="width: 60px; text-align: center">Hapus</th>
                 </tr>
               </thead>
@@ -1030,16 +1140,20 @@
                   <td>{{ u.varian || "-" }}</td>
                   <td>{{ u.warna }}</td>
                   <td>{{ u.asal }}</td>
-                  <td class="mono">{{ u.lokasi }}</td>
+                  <td class="mono">
+                    <span class="badge" :class="getLokasiBadgeClass(u.lokasi)">
+                      {{ formatLokasiDisplay(u.lokasi) }}
+                    </span>
+                  </td>
                   <td>
-                    <span class="badge" :class="u.status === 'IN_STOCK' ? 'badge-stock' : 'badge-out'">
-                      {{ u.status }}
+                    <span class="badge" :class="getUnitStatusBadgeClass(u)">
+                      {{ getUnitStatusShort(u) }}
                     </span>
                   </td>
                   <td>{{ formatDate(u.tanggalMasuk) }}</td>
                   <td>{{ u.picMasuk }}</td>
                   <td>{{ u.tanggalKeluar ? formatDate(u.tanggalKeluar) : "-" }}</td>
-                  <td>{{ getAgingDays(u) }} Hari</td>
+                  <td>{{ u.tujuanKeluar || "-" }}</td>
                   <td style="text-align: center">
                     <button type="button" class="btn-icon-delete" title="Hapus data unit ini" :disabled="isDeleting" @click="deleteSingleUnit(u)">
                       <Trash2 :size="15" />
@@ -1100,10 +1214,11 @@ import {
   Trash2,
   UserCheck,
   ArrowRightLeft,
+  Truck,
 } from "lucide-vue-next";
 
 import VinScannerModal from "./components/VinScannerModal.vue";
-import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster, normalizeDaihatsuColor } from "./data/vinMaster.js";
+import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster } from "./data/vinMaster.js";
 import { loadCachedData, fetchAllUnits, postAction, getApiUrl, setApiUrlOverride } from "./services/api.js";
 
 const SESSION_ROLE_KEY = "pdc_active_shift_session_v1";
@@ -1144,23 +1259,23 @@ const roleOptions = [
     role: "Security",
     tag: "UNIT MASUK",
     title: "1. Security (Gate PDC Sunter)",
-    desc: "Khusus input unit masuk dari PDC Sunter",
+    desc: "Input unit masuk dari PDC Sunter ke Stockyard",
     color: "#059669",
     bg: "#ecfdf5",
   },
   {
     role: "QC",
-    tag: "UNIT MASUK",
+    tag: "EVAKUASI / MASUK",
     title: "2. QC (Karawang Assy Plant)",
-    desc: "Khusus input unit masuk dari Karawang Assy Plant",
-    color: "#0284c7",
-    bg: "#f0f9ff",
+    desc: "Pasca-accessories langsung evakuasi Sunter (P) / Cibitung (C)",
+    color: "#7c3aed",
+    bg: "#f5f3ff",
   },
   {
     role: "Transferman",
     tag: "UNIT KELUAR",
     title: "3. Transferman (Out Stockyard)",
-    desc: "Khusus pengeluaran unit keluar dari stockyard",
+    desc: "Pengeluaran unit parkir dari stockyard",
     color: "#dc2626",
     bg: "#fef2f2",
   },
@@ -1168,7 +1283,7 @@ const roleOptions = [
     role: "Admin",
     tag: "FULL CONTROL",
     title: "4. Admin (Audit & Laporan)",
-    desc: "Akses semua menu, laporan & hapus data",
+    desc: "Akses semua menu, evakuasi, laporan & hapus data",
     color: "#003b7e",
     bg: "#eff6ff",
   },
@@ -1210,11 +1325,12 @@ const activeRoleMeta = computed(() => {
 
 const formMasuk = reactive({
   asal: currentUser.role === "QC" ? "Karawang Assy Plant" : "PDC Sunter",
+  placementMode: currentUser.role === "QC" ? "EVAKUASI" : "YARD",
   vin: "",
-  lokasi: "",
+  lokasi: currentUser.role === "QC" ? "P" : "",
   model: "SIGRA",
   varian: "R",
-  warna: "WHITE",
+  warna: DAIHATSU_COLORS[0] || "BLACK",
 });
 const vinAutoDetectedBadge = ref(false);
 
@@ -1223,12 +1339,42 @@ const formKeluar = reactive({
   tujuan: "Delivery Dealer / Expedisi",
 });
 
+function setPlacementMode(mode) {
+  formMasuk.placementMode = mode;
+  const currentLoc = formMasuk.lokasi.trim().toUpperCase();
+  if (mode === "EVAKUASI") {
+    if (currentLoc !== "P" && currentLoc !== "C") {
+      formMasuk.lokasi = "P";
+    }
+  } else if (currentLoc === "P" || currentLoc === "C") {
+    formMasuk.lokasi = "";
+  }
+}
+
+function selectEvakuasiTarget(code) {
+  formMasuk.placementMode = "EVAKUASI";
+  formMasuk.lokasi = code;
+}
+
+function handleLokasiInputSync() {
+  const loc = formMasuk.lokasi.trim().toUpperCase();
+  if (loc === "P" || loc === "C") {
+    formMasuk.placementMode = "EVAKUASI";
+  } else if (loc.length >= 2) {
+    formMasuk.placementMode = "YARD";
+  }
+}
+
 function applyRoleDefaultsAndRoute(role) {
   if (role === "Security") {
     formMasuk.asal = "PDC Sunter";
+    formMasuk.placementMode = "YARD";
+    formMasuk.lokasi = "";
     activeTab.value = "masuk";
   } else if (role === "QC") {
     formMasuk.asal = "Karawang Assy Plant";
+    formMasuk.placementMode = "EVAKUASI";
+    formMasuk.lokasi = "P";
     activeTab.value = "masuk";
   } else if (role === "Transferman") {
     activeTab.value = "keluar";
@@ -1295,18 +1441,90 @@ function triggerToast(message, type = "success") {
   toast.show = true;
   setTimeout(() => {
     toast.show = false;
-  }, 3800);
+  }, 4000);
+}
+
+function isDirectEvakuasiUnit(unit) {
+  if (!unit) return false;
+  const loc = String(unit.lokasi || "")
+    .trim()
+    .toUpperCase();
+  const tujuan = String(unit.tujuanKeluar || "")
+    .trim()
+    .toUpperCase();
+  return loc === "P" || loc === "C" || tujuan.includes("EVAKUASI");
+}
+
+function formatLokasiDisplay(lokasi) {
+  const loc = String(lokasi || "")
+    .trim()
+    .toUpperCase();
+  if (loc === "P") return "P • EVAKUASI SUNTER";
+  if (loc === "C") return "C • EVAKUASI CIBITUNG";
+  return loc || "-";
+}
+
+function getLokasiBadgeClass(lokasi) {
+  const loc = String(lokasi || "")
+    .trim()
+    .toUpperCase();
+  if (loc === "P") return "badge-evak-p";
+  if (loc === "C") return "badge-evak-c";
+  return "badge-blue";
+}
+
+function getUnitStatusBadgeClass(unit) {
+  const loc = String(unit?.lokasi || "")
+    .trim()
+    .toUpperCase();
+  if (loc === "P") return "badge-evak-p";
+  if (loc === "C") return "badge-evak-c";
+  return unit?.status === "IN_STOCK" ? "badge-stock" : "badge-out";
+}
+
+function getUnitStatusShort(unit) {
+  const loc = String(unit?.lokasi || "")
+    .trim()
+    .toUpperCase();
+  if (loc === "P") return "OUT (EVAK P)";
+  if (loc === "C") return "OUT (EVAK C)";
+  return unit?.status || "-";
+}
+
+function getUnitStatusText(unit) {
+  const loc = String(unit?.lokasi || "")
+    .trim()
+    .toUpperCase();
+  if (loc === "P") return "LANGSUNG EVAKUASI — PDC SUNTER (P)";
+  if (loc === "C") return "LANGSUNG EVAKUASI — PDC CIBITUNG (C)";
+  return unit?.status === "IN_STOCK" ? "IN STOCK (STOCKYARD)" : "SUDAH KELUAR (OUT)";
+}
+
+function getLogBadgeClass(log) {
+  if (log.aksi === "EVAKUASI_LANGSUNG" || log.lokasi === "P") return "badge-evak-p";
+  if (log.lokasi === "C") return "badge-evak-c";
+  if (log.aksi === "UNIT_MASUK") return "badge-stock";
+  if (log.aksi === "HAPUS_UNIT") return "badge-danger";
+  return "badge-out";
+}
+
+function getLogActionLabel(log) {
+  if (log.aksi === "EVAKUASI_LANGSUNG") return "EVAKUASI";
+  if (log.aksi === "UNIT_MASUK") return "MASUK";
+  if (log.aksi === "HAPUS_UNIT") return "HAPUS";
+  return "KELUAR";
 }
 
 function getAgingDays(unit) {
   if (!unit || !unit.tanggalMasuk) return 0;
+  if (isDirectEvakuasiUnit(unit)) return 0;
   const start = new Date(unit.tanggalMasuk).getTime();
   const end = unit.status === "OUT" && unit.tanggalKeluar ? new Date(unit.tanggalKeluar).getTime() : Date.now();
   return Math.max(0, Math.floor((end - start) / 86400000));
 }
 
-const inStockUnits = computed(() => units.value.filter((u) => u.status === "IN_STOCK"));
-const outUnits = computed(() => units.value.filter((u) => u.status === "OUT"));
+const inStockUnits = computed(() => units.value.filter((u) => u.status === "IN_STOCK" && !isDirectEvakuasiUnit(u)));
+const outUnits = computed(() => units.value.filter((u) => u.status === "OUT" || isDirectEvakuasiUnit(u)));
 const overAgingUnits = computed(() => inStockUnits.value.filter((u) => getAgingDays(u) > 30));
 
 const fifoSortedStock = computed(() => [...inStockUnits.value].sort((a, b) => getAgingDays(b) - getAgingDays(a)));
@@ -1319,7 +1537,16 @@ const filteredStock = computed(() => {
 const matchingUnitsList = computed(() => {
   const q = searchVinQuery.value.trim().toUpperCase();
   if (!q) return units.value;
-  return units.value.filter((u) => u.vin.includes(q) || u.lokasi.includes(q) || u.model.toUpperCase().includes(q) || (u.warna && u.warna.toUpperCase().includes(q)));
+  return units.value.filter(
+    (u) =>
+      u.vin.includes(q) ||
+      String(u.lokasi || "")
+        .toUpperCase()
+        .includes(q) ||
+      u.model.toUpperCase().includes(q) ||
+      (u.warna && u.warna.toUpperCase().includes(q)) ||
+      (u.tujuanKeluar && u.tujuanKeluar.toUpperCase().includes(q))
+  );
 });
 
 const stockBySource = computed(() => {
@@ -1333,8 +1560,39 @@ const stockBySource = computed(() => {
 });
 
 const todayString = new Date().toISOString().slice(0, 10);
+
 const todayInCount = computed(() => units.value.filter((u) => String(u.tanggalMasuk).slice(0, 10) === todayString).length);
-const todayOutCount = computed(() => outUnits.value.filter((u) => String(u.tanggalKeluar).slice(0, 10) === todayString).length);
+
+const todayYardInCount = computed(() => units.value.filter((u) => String(u.tanggalMasuk).slice(0, 10) === todayString && !isDirectEvakuasiUnit(u)).length);
+
+const todayOutCount = computed(() => outUnits.value.filter((u) => String(u.tanggalKeluar || u.tanggalMasuk).slice(0, 10) === todayString).length);
+
+const todayEvakuasiStats = computed(() => {
+  let sunter = 0;
+  let cibitung = 0;
+  for (const u of units.value) {
+    if (String(u.tanggalMasuk).slice(0, 10) !== todayString) continue;
+    const loc = String(u.lokasi || "")
+      .trim()
+      .toUpperCase();
+    if (loc === "P") sunter++;
+    else if (loc === "C") cibitung++;
+  }
+  return { sunter, cibitung, total: sunter + cibitung };
+});
+
+const totalEvakuasiStats = computed(() => {
+  let sunter = 0;
+  let cibitung = 0;
+  for (const u of units.value) {
+    const loc = String(u.lokasi || "")
+      .trim()
+      .toUpperCase();
+    if (loc === "P") sunter++;
+    else if (loc === "C") cibitung++;
+  }
+  return { sunter, cibitung, total: sunter + cibitung };
+});
 
 const slotMap = computed(() => {
   const map = new Map();
@@ -1377,7 +1635,11 @@ const menuItems = computed(() => {
   ];
 
   if (role === "Security" || role === "QC" || role === "Admin") {
-    items.push({ id: "masuk", label: "Unit Masuk", icon: ArrowDownToLine });
+    items.push({
+      id: "masuk",
+      label: role === "QC" ? "Input Evakuasi / Masuk" : "Unit Masuk",
+      icon: role === "QC" ? Truck : ArrowDownToLine,
+    });
   }
 
   if (role === "Transferman" || role === "Admin") {
@@ -1386,7 +1648,7 @@ const menuItems = computed(() => {
 
   items.push(
     { id: "stok", label: "Stok Unit", icon: Warehouse, badge: inStockUnits.value.length },
-    { id: "lokasi", label: "Lokasi", icon: MapPin },
+    { id: "lokasi", label: "Lokasi & Evakuasi", icon: MapPin },
     {
       id: "aging",
       label: "Aging >30 Hari",
@@ -1485,7 +1747,7 @@ function executeVinSearch(detectedColor = "") {
   const q = searchVinQuery.value.trim().toUpperCase();
   if (!q) return;
 
-  const found = units.value.find((u) => u.vin === q || u.vin.endsWith(q) || u.lokasi === q);
+  const found = units.value.find((u) => u.vin === q || u.vin.endsWith(q) || String(u.lokasi || "").toUpperCase() === q);
   if (found) {
     searchedUnitResult.value = found;
   } else {
@@ -1510,16 +1772,25 @@ function openOcrFor(target) {
   showOcrModal.value = true;
 }
 
+function resolveColorFromOldList(rawWarna) {
+  if (!rawWarna) return "";
+  const upper = String(rawWarna).toUpperCase().trim();
+  const exact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === upper);
+  if (exact) return exact;
+  const partial = DAIHATSU_COLORS.find((c) => upper.includes(String(c).toUpperCase()) || String(c).toUpperCase().includes(upper));
+  return partial || "";
+}
+
 function handleOcrDetected(payload) {
   const vin = typeof payload === "string" ? payload : payload.vin;
   const model = typeof payload === "object" ? payload.model : "";
   const varian = typeof payload === "object" ? payload.varian : "";
   const rawWarna = typeof payload === "object" ? payload.warna : "";
-  const normalizedWarna = normalizeDaihatsuColor(rawWarna);
+  const matchedOldColor = resolveColorFromOldList(rawWarna);
 
   if (ocrTarget.value === "search") {
     searchVinQuery.value = vin;
-    executeVinSearch(normalizedWarna || rawWarna);
+    executeVinSearch(matchedOldColor || rawWarna);
   } else if (ocrTarget.value === "masuk") {
     formMasuk.vin = vin;
     if (model) {
@@ -1527,13 +1798,12 @@ function handleOcrDetected(payload) {
       if (varian) formMasuk.varian = varian;
       vinAutoDetectedBadge.value = true;
     }
-    if (normalizedWarna && DAIHATSU_COLORS.includes(normalizedWarna)) {
-      formMasuk.warna = normalizedWarna;
+    if (matchedOldColor) {
+      formMasuk.warna = matchedOldColor;
       vinAutoDetectedBadge.value = true;
     }
-    // Otomatis arahkan kursor ke kolom Lokasi Parkir agar petugas bisa langsung ketik blok (misal 5U-30)
     nextTick(() => {
-      if (lokasiMasukInputRef.value) {
+      if (lokasiMasukInputRef.value && formMasuk.placementMode === "YARD") {
         lokasiMasukInputRef.value.focus();
       }
     });
@@ -1543,7 +1813,7 @@ function handleOcrDetected(payload) {
 
   const infoParts = [];
   if (model) infoParts.push(`${model} ${varian}`.trim());
-  if (normalizedWarna) infoParts.push(`Warna: ${normalizedWarna}`);
+  if (matchedOldColor) infoParts.push(`Warna: ${matchedOldColor}`);
 
   if (infoParts.length > 0) {
     triggerToast(`Scan Cepat: ${vin} → ${infoParts.join(" • ")}`, "success");
@@ -1558,29 +1828,69 @@ async function submitUnitMasuk() {
     return;
   }
 
+  const cleanVin = formMasuk.vin.trim().toUpperCase();
+  const cleanLokasi = formMasuk.lokasi.trim().toUpperCase();
+  const isEvakuasi = formMasuk.placementMode === "EVAKUASI" || cleanLokasi === "P" || cleanLokasi === "C";
+
+  if (isEvakuasi && cleanLokasi !== "P" && cleanLokasi !== "C") {
+    triggerToast("Untuk Langsung Evakuasi, pilih lokasi P (PDC Sunter) atau C (PDC Cibitung).", "error");
+    return;
+  }
+
+  if (!isEvakuasi && (!cleanLokasi || cleanLokasi === "P" || cleanLokasi === "C")) {
+    triggerToast("Masukkan kode slot parkir stockyard (contoh: 5U-30 atau 12S-20).", "error");
+    return;
+  }
+
+  const tujuanEvakuasi = cleanLokasi === "C" ? "Evakuasi Ekspedisi PDC Cibitung" : cleanLokasi === "P" ? "Evakuasi Ekspedisi PDC Sunter" : "";
+
   isSubmitting.value = true;
   try {
     const res = await postAction({
       action: "unitMasuk",
-      vin: formMasuk.vin.trim().toUpperCase(),
-      lokasi: formMasuk.lokasi.trim().toUpperCase(),
+      vin: cleanVin,
+      lokasi: cleanLokasi,
       asal: formMasuk.asal,
       model: formMasuk.model.trim().toUpperCase(),
       varian: formMasuk.varian.trim().toUpperCase(),
       warna: formMasuk.warna,
+      directEvakuasi: isEvakuasi,
+      status: isEvakuasi ? "OUT" : "IN_STOCK",
+      tujuanKeluar: tujuanEvakuasi,
       role: currentUser.role,
       pic: currentUser.pic,
     });
 
     if (res.success) {
-      if (res.data) {
-        units.value = res.data.units || units.value;
-        logs.value = res.data.logs || logs.value;
+      let latestUnits = res.data?.units || units.value;
+      let latestLogs = res.data?.logs || logs.value;
+
+      // Fallback otomatis jika Apps Script versi lama masih menandai unit sebagai IN_STOCK
+      const savedUnit = latestUnits.find((u) => u.vin === cleanVin);
+      if (isEvakuasi && savedUnit && savedUnit.status === "IN_STOCK") {
+        const outRes = await postAction({
+          action: "unitKeluar",
+          vin: cleanVin,
+          tujuan: tujuanEvakuasi,
+          role: currentUser.role,
+          pic: currentUser.pic,
+        });
+        if (outRes.success && outRes.data) {
+          latestUnits = outRes.data.units || latestUnits;
+          latestLogs = outRes.data.logs || latestLogs;
+        }
       }
+
+      units.value = latestUnits;
+      logs.value = latestLogs;
+
       formMasuk.vin = "";
-      formMasuk.lokasi = "";
+      if (!isEvakuasi) {
+        formMasuk.lokasi = "";
+      }
       vinAutoDetectedBadge.value = false;
-      triggerToast(res.message, "success");
+
+      triggerToast(isEvakuasi ? `Unit ${cleanVin} berhasil dicatat LANGSUNG EVAKUASI → ${tujuanEvakuasi} (${cleanLokasi}) [Status: OUT]` : res.message, "success");
     } else {
       triggerToast(res.message, "error");
     }
@@ -1651,7 +1961,7 @@ function saveApiConfig() {
 }
 
 function exportCsvReport() {
-  const headers = ["VIN", "Model", "Varian", "Warna", "Asal Unit", "Lokasi", "Status", "Tanggal Masuk", "PIC Masuk", "Tanggal Keluar", "PIC Keluar", "Tujuan Keluar", "Aging (Hari)"];
+  const headers = ["VIN", "Model", "Varian", "Warna", "Asal Unit", "Lokasi / Kode", "Jalur", "Status", "Tanggal Masuk", "PIC Masuk", "Tanggal Keluar", "PIC Keluar", "Tujuan Keluar", "Aging (Hari)"];
 
   const rows = units.value.map((u) => [
     u.vin,
@@ -1660,6 +1970,7 @@ function exportCsvReport() {
     `"${u.warna}"`,
     `"${u.asal}"`,
     u.lokasi,
+    isDirectEvakuasiUnit(u) ? '"LANGSUNG EVAKUASI"' : '"STOCKYARD"',
     u.status,
     formatDateTime(u.tanggalMasuk),
     `"${u.picMasuk}"`,
@@ -1921,6 +2232,194 @@ onMounted(() => {
   margin-top: 14px;
   border-radius: 10px;
   min-height: 46px;
+}
+
+/* Mode Penempatan Unit & Tombol Cepat Evakuasi P / C */
+.placement-mode-box {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.placement-mode-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #334155;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.placement-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mode-choice-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-choice-btn.evakuasi.active {
+  border-color: #7c3aed;
+  background: #f5f3ff;
+  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.14);
+}
+
+.mode-choice-btn.yard.active {
+  border-color: #059669;
+  background: #ecfdf5;
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.14);
+}
+
+.mode-choice-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.mode-pill-active {
+  margin-left: auto;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.mode-pill-active.yard {
+  background: #059669;
+}
+
+.mode-choice-sub {
+  font-size: 11.5px;
+  color: #475569;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+.evakuasi-target-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.evakuasi-target-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.evak-dest-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.evak-dest-btn.sunter.selected {
+  border-color: #7c3aed;
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.evak-dest-btn.cibitung.selected {
+  border-color: #ea580c;
+  background: #ffedd5;
+  color: #7c2d12;
+}
+
+.evak-code-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #7c3aed;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.evak-code-badge.cibitung {
+  background: #ea580c;
+}
+
+.btn-evakuasi {
+  background: #7c3aed;
+  color: #ffffff;
+  border: none;
+  font-weight: 800;
+}
+
+.btn-evakuasi:hover:not(:disabled) {
+  background: #6d28d9;
+}
+
+.badge-evak-p {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #c4b5fd;
+}
+
+.badge-evak-c {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+
+.evak-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.evak-strip-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1.5px solid;
+}
+
+.evak-strip-card.sunter {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.evak-strip-card.cibitung {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+@media (max-width: 640px) {
+  .placement-mode-grid,
+  .evakuasi-target-grid,
+  .evak-summary-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 480px) {
