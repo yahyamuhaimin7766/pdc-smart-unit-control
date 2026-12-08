@@ -1,36 +1,46 @@
 <template>
   <!-- ========================================================= -->
-  <!-- ROLE GATE: WAJIB PILIH ROLE & PIC SEBELUM MASUK APLIKASI -->
+  <!-- ROLE GATE: RESPONSIVE SESUAI RESOLUSI HP / TABLET / DESKTOP -->
   <!-- ========================================================= -->
-  <div v-if="!sessionReady" class="role-gate-backdrop">
+  <div v-if="!sessionReady" class="role-gate-overlay">
     <div class="role-gate-card">
-      <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 18px">
-        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center">
-          <img v-if="!logoError" src="/logo.png" alt="Astra Daihatsu" style="height: 36px; object-fit: contain" @error="logoError = true" />
-          <span v-else style="font-weight: 900; color: #003b7e; font-size: 16px"> ASTRA <span style="color: #e60012">DAIHATSU</span> </span>
+      <div class="role-gate-header">
+        <div class="role-gate-logo-box">
+          <img v-if="!logoError" src="/logo.png" alt="Astra Daihatsu" class="role-gate-logo-img" @error="logoError = true" />
+          <span v-else class="role-gate-logo-fallback"> ASTRA <span style="color: #e60012">DAIHATSU</span> </span>
         </div>
-        <div>
-          <div style="font-size: 18px; font-weight: 800; color: #0f172a">PDC SMART UNIT CONTROL</div>
-          <div style="font-size: 12.5px; color: #64748b">Logistic Monitoring System — Pilih Peran Petugas Sebelum Mulai</div>
-        </div>
+        <h2 class="role-gate-title">PDC SMART UNIT CONTROL</h2>
+        <p class="role-gate-subtitle">Tetapkan Role Tugas &amp; Nama Petugas Sebelum Mulai</p>
       </div>
 
-      <div style="font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 8px">1. PILIH ROLE PETUGAS:</div>
-      <div class="role-grid">
-        <button v-for="r in ROLE_OPTIONS" :key="r.id" type="button" class="role-option-btn" :class="{ active: gateRole === r.id }" @click="gateRole = r.id">
-          <div style="font-weight: 800; font-size: 14px; color: #0f172a">{{ r.label }}</div>
-          <div style="font-size: 11.5px; color: #64748b; margin-top: 2px">{{ r.desc }}</div>
+      <form class="role-gate-body" @submit.prevent="confirmSessionRole">
+        <div class="role-step-label">1. PILIH ROLE PETUGAS:</div>
+
+        <div class="role-options-grid">
+          <button v-for="r in ROLE_OPTIONS" :key="r.id" type="button" class="role-option-btn" :class="{ active: gateRole === r.id }" @click="gateRole = r.id">
+            <div class="role-option-top">
+              <span class="role-badge-tag" :style="{ background: r.color }">
+                {{ r.tag }}
+              </span>
+              <span v-if="gateRole === r.id" class="role-check-mark">✓ Aktif</span>
+            </div>
+            <div class="role-option-title">{{ r.label }}</div>
+            <div class="role-option-desc">{{ r.desc }}</div>
+          </button>
+        </div>
+
+        <div class="role-pic-group">
+          <label for="gate-pic-input" class="role-step-label" style="margin-bottom: 6px"> 2. NAMA PETUGAS / PIC AKTIF: </label>
+          <input id="gate-pic-input" v-model="gatePic" type="text" class="role-pic-input" autocomplete="name" placeholder="Ketik nama lengkap Anda..." required />
+        </div>
+
+        <button type="submit" class="btn btn-primary role-submit-btn" :disabled="!gateRole || !gatePic.trim()">
+          <UserCheck :size="18" />
+          <span>
+            {{ gateRole ? `Mulai Bertugas sebagai ${gateRole.toUpperCase()}` : "Pilih Role Terlebih Dahulu" }}
+          </span>
         </button>
-      </div>
-
-      <div style="margin-top: 16px">
-        <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 6px"> 2. NAMA PETUGAS / PIC AKTIF: </label>
-        <input v-model="gatePic" type="text" class="form-input" placeholder="Ketik nama lengkap Anda..." @keyup.enter="confirmSessionRole" />
-      </div>
-
-      <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 18px; padding: 12px; font-size: 14px" :disabled="!gateRole || !gatePic.trim()" @click="confirmSessionRole">
-        Mulai Bertugas sebagai {{ gateRole || "..." }}
-      </button>
+      </form>
     </div>
   </div>
 
@@ -283,7 +293,9 @@
       <section v-if="activeTab === 'masuk'" class="content-wrap">
         <div class="panel-card" style="max-width: 780px">
           <h2 class="panel-title">Input Unit Masuk Stockyard</h2>
-          <p class="panel-sub">1 slot lokasi dapat menampung maksimal <strong>2 unit</strong> (parkir <strong>Depan</strong> &amp; <strong>Belakang</strong>).</p>
+          <p class="panel-sub">
+            Scan OCR otomatis mengisi <strong>VIN</strong>, <strong>Model/Jenis</strong>, <strong>Varian/Tipe</strong> dari Master VIN, serta <strong>Warna</strong>. 1 lokasi maksimal <strong>2 unit</strong> (Depan &amp; Belakang).
+          </p>
 
           <!-- Pilihan Mode Khusus QC & Admin (Security tidak punya akses Evakuasi) -->
           <div v-if="canUseEvakuasi" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px">
@@ -316,36 +328,33 @@
 
               <!-- Nomor VIN + Scan OCR -->
               <div class="form-group">
-                <label>Nomor Rangka (VIN 17 Digit)</label>
+                <label>
+                  Nomor Rangka (VIN 17 Digit)
+                  <span v-if="vinMasterMatched" style="color: #059669; font-size: 11px; margin-left: 4px"> ✓ Master VIN Terdeteksi </span>
+                </label>
                 <div style="display: flex; gap: 8px">
-                  <input v-model="formMasuk.vin" type="text" maxlength="17" class="form-input mono" placeholder="MHK..." required @input="onManualVinInput" />
+                  <input v-model="formMasuk.vin" type="text" maxlength="17" class="form-input mono" placeholder="Scan OCR / Ketik MHK..." required @input="onManualVinInput" />
                   <button type="button" class="btn btn-dark" @click="openOcr('masuk')"><Camera :size="16" /> OCR</button>
                 </div>
               </div>
 
-              <!-- Model -->
+              <!-- Model (Otomatis dari Master VIN, tanpa opsi dropdown) -->
               <div class="form-group">
-                <label>Jenis / Model Mobil</label>
-                <select v-model="formMasuk.model" class="form-input" required>
-                  <option value="" disabled>Pilih Model</option>
-                  <option v-for="m in DAIHATSU_MODELS" :key="m" :value="m">{{ m }}</option>
-                </select>
+                <label>Jenis / Model Mobil (Otomatis Master VIN)</label>
+                <input v-model="formMasuk.model" type="text" class="form-input input-locked" placeholder="Otomatis terisi saat Scan OCR..." readonly required />
               </div>
 
-              <!-- Varian -->
+              <!-- Varian (Otomatis dari Master VIN, tanpa opsi dropdown) -->
               <div class="form-group">
-                <label>Varian / Tipe</label>
-                <select v-model="formMasuk.varian" class="form-input" required>
-                  <option value="" disabled>Pilih Varian</option>
-                  <option v-for="v in DAIHATSU_VARIANTS" :key="v" :value="v">{{ v }}</option>
-                </select>
+                <label>Varian / Tipe (Otomatis Master VIN)</label>
+                <input v-model="formMasuk.varian" type="text" class="form-input input-locked" placeholder="Otomatis terisi saat Scan OCR..." readonly required />
               </div>
 
               <!-- Warna -->
               <div class="form-group">
                 <label>Warna Unit</label>
                 <select v-model="formMasuk.warna" class="form-input" required>
-                  <option value="" disabled>Pilih Warna</option>
+                  <option value="" disabled>Pilih Warna / Otomatis OCR</option>
                   <option v-for="w in DAIHATSU_COLORS" :key="w" :value="w">{{ w }}</option>
                 </select>
               </div>
@@ -363,6 +372,7 @@
 
                 <div v-else>
                   <input
+                    ref="lokasiInputRef"
                     v-model="formMasuk.lokasi"
                     list="available-yard-slots"
                     type="text"
@@ -398,7 +408,7 @@
             </div>
 
             <div style="margin-top: 18px; display: flex; gap: 10px">
-              <button type="submit" class="btn btn-primary" :disabled="isSubmitting || isSelectedSlotFull">
+              <button type="submit" class="btn btn-primary" :disabled="isSubmitting || isSelectedSlotFull || !formMasuk.model || !formMasuk.varian">
                 <CheckCircle2 :size="16" />
                 {{ isSubmitting ? "Menyimpan..." : formMasuk.modeMasuk === "EVAKUASI" && canUseEvakuasi ? "Simpan Langsung Evakuasi" : "Simpan Unit Masuk" }}
               </button>
@@ -695,14 +705,14 @@
     </main>
 
     <!-- MODAL OCR SCANNER (TIDAK DIUBAH) -->
-    <VinScannerModal v-if="showOcrModal" :master-list="DEFAULT_VIN_MASTER" @close="showOcrModal = false" @detected="handleOcrDetected" />
+    <VinScannerModal v-if="showOcrModal" @close="showOcrModal = false" @detected="handleOcrDetected" />
 
     <!-- MODAL SETTINGS URL APPS SCRIPT -->
-    <div v-if="showSettings" class="role-gate-backdrop" @click.self="showSettings = false">
-      <div class="role-gate-card" style="max-width: 480px">
+    <div v-if="showSettings" class="role-gate-overlay" @click.self="showSettings = false">
+      <div class="role-gate-card" style="max-width: 480px; padding: 20px">
         <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 8px">Pengaturan Koneksi Google Apps Script</h3>
         <p style="font-size: 12.5px; color: #64748b; margin-bottom: 12px">Tempel URL Web App deployment terbaru dari Google Apps Script Anda:</p>
-        <input v-model="settingsUrlInput" type="text" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+        <input v-model="settingsUrlInput" type="text" class="role-pic-input" placeholder="https://script.google.com/macros/s/.../exec" />
         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px">
           <button class="btn btn-outline" @click="showSettings = false">Batal</button>
           <button class="btn btn-primary" @click="saveSettingsUrl">Simpan &amp; Sinkronkan</button>
@@ -713,7 +723,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, nextTick, onMounted } from "vue";
 import {
   LayoutDashboard,
   Search,
@@ -736,15 +746,39 @@ import {
 } from "lucide-vue-next";
 
 import VinScannerModal from "./components/VinScannerModal.vue";
-import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster, normalizeDaihatsuColor } from "./data/vinMaster.js";
+import { DEFAULT_VIN_MASTER, DAIHATSU_COLORS, lookupVinMaster } from "./data/vinMaster.js";
 import { ALL_YARD_BLOCKS, MAX_UNITS_PER_SLOT, normalizeSlotCode, buildYardState } from "./data/yardLocations.js";
 import { getApiUrl, setApiUrlOverride, loadCachedData, fetchAllUnits, postAction } from "./services/api.js";
 
 const ROLE_OPTIONS = [
-  { id: "Security", label: "Security", desc: "Input Unit Masuk dari PDC Sunter ke Stockyard" },
-  { id: "QC", label: "QC", desc: "Input Unit Masuk Assy Plant & Langsung Evakuasi (P/C)" },
-  { id: "Transferman", label: "Transferman", desc: "Pengeluaran Unit dari Stockyard sesuai Lokasi" },
-  { id: "Admin", label: "Admin", desc: "Monitoring Penuh, Audit Log, Laporan & Hapus Data" },
+  {
+    id: "Security",
+    tag: "UNIT MASUK YARD",
+    label: "1. Security (Gate Sunter)",
+    desc: "Input unit masuk dari PDC Sunter ke Stockyard",
+    color: "#059669",
+  },
+  {
+    id: "QC",
+    tag: "EVAKUASI / MASUK",
+    label: "2. QC (Assy Plant)",
+    desc: "Input unit masuk & langsung evakuasi Sunter (P) / Cibitung (C)",
+    color: "#7c3aed",
+  },
+  {
+    id: "Transferman",
+    tag: "UNIT KELUAR",
+    label: "3. Transferman (Out Yard)",
+    desc: "Pengeluaran unit parkir dari stockyard",
+    color: "#dc2626",
+  },
+  {
+    id: "Admin",
+    tag: "FULL CONTROL",
+    label: "4. Admin (Audit & Laporan)",
+    desc: "Akses semua menu, evakuasi, laporan & hapus data",
+    color: "#003b7e",
+  },
 ];
 
 const logoError = ref(false);
@@ -754,6 +788,7 @@ const gatePic = ref("");
 const currentRole = ref("");
 const currentPic = ref("");
 const mobileMenuOpen = ref(false);
+const lokasiInputRef = ref(null);
 
 const activeTab = ref("dashboard");
 const units = ref([]);
@@ -859,7 +894,7 @@ function openSwitchRole() {
 }
 
 // =========================================================
-// FORM UNIT MASUK & VALIDASI SLOT (MAKS 2 UNIT)
+// FORM UNIT MASUK & AUTO-FILL MASTER VIN (TANPA DROPDOWN MODEL/VARIAN)
 // =========================================================
 const formMasuk = reactive({
   modeMasuk: "YARD",
@@ -870,6 +905,8 @@ const formMasuk = reactive({
   warna: "",
   lokasi: "",
 });
+
+const vinMasterMatched = ref(false);
 
 function setModeMasuk(mode) {
   if (mode === "EVAKUASI" && !canUseEvakuasi.value) return;
@@ -887,17 +924,33 @@ function onLokasiInput() {
   }
 }
 
+function applyMasterVinLookup(vinStr, fallbackModel = "", fallbackVarian = "") {
+  const match = lookupVinMaster(vinStr, DEFAULT_VIN_MASTER);
+  if (match) {
+    formMasuk.model = match.model;
+    formMasuk.varian = match.varian;
+    vinMasterMatched.value = true;
+    return true;
+  }
+  if (fallbackModel) {
+    formMasuk.model = String(fallbackModel).toUpperCase();
+    formMasuk.varian = String(fallbackVarian || "-").toUpperCase();
+    vinMasterMatched.value = true;
+    return true;
+  }
+  if (!vinStr) {
+    formMasuk.model = "";
+    formMasuk.varian = "";
+  }
+  vinMasterMatched.value = false;
+  return false;
+}
+
 function onManualVinInput() {
   formMasuk.vin = String(formMasuk.vin || "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
-  if (formMasuk.vin.length >= 8) {
-    const match = lookupVinMaster(formMasuk.vin, DEFAULT_VIN_MASTER);
-    if (match) {
-      formMasuk.model = match.model;
-      formMasuk.varian = match.varian;
-    }
-  }
+  applyMasterVinLookup(formMasuk.vin);
 }
 
 const availableSlotsForDropdown = computed(() => yardState.value.slots.filter((s) => s.count < MAX_UNITS_PER_SLOT));
@@ -930,6 +983,11 @@ async function submitUnitMasuk() {
     return;
   }
 
+  if (!formMasuk.model || !formMasuk.varian) {
+    triggerToast("Model & Varian belum terdeteksi dari Master VIN. Pastikan nomor VIN sesuai.", "error");
+    return;
+  }
+
   if (isSelectedSlotFull.value) {
     triggerToast(`Slot ${normalizedLokasi} sudah penuh (2/2 unit Depan & Belakang).`, "error");
     return;
@@ -957,6 +1015,9 @@ async function submitUnitMasuk() {
       }
       triggerToast(res.message, "success");
       formMasuk.vin = "";
+      formMasuk.model = "";
+      formMasuk.varian = "";
+      vinMasterMatched.value = false;
       if (formMasuk.modeMasuk !== "EVAKUASI") {
         formMasuk.lokasi = "";
       }
@@ -1008,34 +1069,64 @@ async function submitUnitKeluar() {
 }
 
 // =========================================================
-// OCR HANDLER (MENGGUNAKAN OUTPUT VinScannerModal TANPA UBAH SCANNER)
+// OCR HANDLER: LANGSUNG AMBIL MASTER VIN UNTUK TIPE & JENIS MOBIL
 // =========================================================
 function openOcr(target) {
   ocrTarget.value = target;
   showOcrModal.value = true;
 }
 
+function resolveColorFromMasterList(rawWarna) {
+  if (!rawWarna) return "";
+  const upper = String(rawWarna).toUpperCase().trim();
+  const exact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === upper);
+  if (exact) return exact;
+  const partial = DAIHATSU_COLORS.find((c) => upper.includes(String(c).toUpperCase()) || String(c).toUpperCase().includes(upper));
+  return partial || "";
+}
+
 function handleOcrDetected(payload) {
-  const vin = typeof payload === "string" ? payload : payload.vin;
-  const model = typeof payload === "object" ? payload.model : "";
-  const varian = typeof payload === "object" ? payload.varian : "";
+  const vin = (typeof payload === "string" ? payload : payload.vin || "").trim().toUpperCase();
+  const payloadModel = typeof payload === "object" ? payload.model : "";
+  const payloadVarian = typeof payload === "object" ? payload.varian : "";
   const rawWarna = typeof payload === "object" ? payload.warna : "";
-  const normalizedWarna = normalizeDaihatsuColor(rawWarna);
+  const matchedWarna = resolveColorFromMasterList(rawWarna);
 
   if (ocrTarget.value === "search") {
     searchQuery.value = vin;
-  } else if (ocrTarget.value === "masuk") {
-    formMasuk.vin = vin;
-    if (model) formMasuk.model = model;
-    if (varian) formMasuk.varian = varian;
-    if (normalizedWarna && DAIHATSU_COLORS.includes(normalizedWarna)) {
-      formMasuk.warna = normalizedWarna;
-    }
-  } else if (ocrTarget.value === "keluar") {
-    formKeluar.vin = vin;
+    triggerToast(`VIN terbaca: ${vin}`, "success");
+    return;
   }
 
-  triggerToast(`VIN terbaca: ${vin}`, "success");
+  if (ocrTarget.value === "keluar") {
+    formKeluar.vin = vin;
+    triggerToast(`VIN terbaca: ${vin}`, "success");
+    return;
+  }
+
+  // Target: UNIT MASUK -> Otomatis ambil Master VIN untuk Model/Jenis & Varian/Tipe
+  formMasuk.vin = vin;
+  applyMasterVinLookup(vin, payloadModel, payloadVarian);
+
+  if (matchedWarna) {
+    formMasuk.warna = matchedWarna;
+  }
+
+  nextTick(() => {
+    if (lokasiInputRef.value && formMasuk.modeMasuk !== "EVAKUASI") {
+      lokasiInputRef.value.focus();
+    }
+  });
+
+  const infoParts = [];
+  if (formMasuk.model) infoParts.push(`${formMasuk.model} ${formMasuk.varian}`.trim());
+  if (matchedWarna) infoParts.push(`Warna: ${matchedWarna}`);
+
+  if (infoParts.length > 0) {
+    triggerToast(`OCR Master VIN: ${vin} → ${infoParts.join(" • ")}`, "success");
+  } else {
+    triggerToast(`VIN terbaca: ${vin}`, "success");
+  }
 }
 
 // =========================================================
@@ -1265,6 +1356,203 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* ========================================================= */
+/* ROLE GATE: 100% RESPONSIVE UNTUK SEMUA RESOLUSI HP & DESKTOP */
+/* ========================================================= */
+.role-gate-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.role-gate-card {
+  width: 100%;
+  max-width: 540px;
+  margin: auto 0;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.role-gate-header {
+  background: linear-gradient(135deg, #002855 0%, #003b7e 100%);
+  padding: 16px 18px;
+  text-align: center;
+}
+
+.role-gate-logo-box {
+  background: #ffffff;
+  border-radius: 9px;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  max-width: 100%;
+}
+
+.role-gate-logo-img {
+  height: 30px;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.role-gate-logo-fallback {
+  font-weight: 900;
+  font-size: 16px;
+  color: #003b7e;
+}
+
+.role-gate-title {
+  font-size: clamp(16px, 4.4vw, 19px);
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.role-gate-subtitle {
+  font-size: clamp(11.5px, 3.2vw, 13px);
+  color: #cbd5e1;
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+
+.role-gate-body {
+  padding: 16px 18px 20px;
+}
+
+.role-step-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #334155;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  letter-spacing: 0.2px;
+}
+
+.role-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.role-option-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.role-option-btn:hover {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+
+.role-option-btn.active {
+  border-color: #003b7e;
+  background: #eff6ff;
+  box-shadow: 0 4px 12px rgba(0, 59, 126, 0.14);
+}
+
+.role-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.role-badge-tag {
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.role-check-mark {
+  font-size: 11px;
+  font-weight: 800;
+  color: #003b7e;
+  white-space: nowrap;
+}
+
+.role-option-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.role-option-desc {
+  font-size: 11.5px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.role-pic-group {
+  margin-top: 14px;
+}
+
+.role-pic-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.15s ease;
+}
+
+.role-pic-input:focus {
+  outline: none;
+  border-color: #003b7e;
+}
+
+.role-submit-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 13px 16px;
+  font-size: 14px;
+  margin-top: 14px;
+  border-radius: 10px;
+  min-height: 46px;
+}
+
+/* ========================================================= */
+/* MAIN APP SHELL & SIDEBAR                                  */
+/* ========================================================= */
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -1273,7 +1561,6 @@ onMounted(() => {
   color: #0f172a;
 }
 
-/* SIDEBAR FIXED DI KIRI (260px) */
 .sidebar {
   position: fixed;
   top: 0;
@@ -1391,7 +1678,6 @@ onMounted(() => {
   cursor: pointer;
 }
 
-/* AREA UTAMA BERGESER 260px AGAR TIDAK TERTUTUP SIDEBAR */
 .main-area {
   margin-left: 260px;
   width: calc(100% - 260px);
@@ -1516,8 +1802,16 @@ onMounted(() => {
   padding: 9px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   background: #ffffff;
+}
+
+.input-locked {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 800;
+  border-color: #cbd5e1;
+  cursor: not-allowed;
 }
 
 .mode-btn {
@@ -1816,46 +2110,6 @@ onMounted(() => {
   border: 1px solid #fca5a5;
 }
 
-.role-gate-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.72);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 60;
-}
-
-.role-gate-card {
-  background: #ffffff;
-  border-radius: 16px;
-  padding: 24px;
-  width: 100%;
-  max-width: 580px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-}
-
-.role-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.role-option-btn {
-  padding: 12px;
-  border-radius: 10px;
-  border: 1.5px solid #cbd5e1;
-  background: #f8fafc;
-  text-align: left;
-  cursor: pointer;
-}
-
-.role-option-btn.active {
-  border-color: #003b7e;
-  background: #eff6ff;
-}
-
 .mono {
   font-family: "JetBrains Mono", monospace;
 }
@@ -1870,7 +2124,7 @@ onMounted(() => {
   }
 }
 
-/* RESPONSIVE HP / TABLET KECIL */
+/* RESPONSIVE HP & TABLET */
 @media (max-width: 820px) {
   .sidebar {
     transform: translateX(-100%);
@@ -1899,8 +2153,40 @@ onMounted(() => {
   .content-wrap {
     padding: 14px;
   }
-  .role-grid {
-    grid-template-columns: 1fr;
+}
+
+@media (max-width: 540px) {
+  .role-gate-overlay {
+    padding: max(8px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)) 10px;
+  }
+
+  .role-gate-header {
+    padding: 13px 14px;
+  }
+
+  .role-gate-logo-img {
+    height: 24px;
+  }
+
+  .role-gate-body {
+    padding: 13px 14px 16px;
+  }
+
+  .role-options-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .role-option-btn {
+    padding: 9px 11px;
+  }
+
+  .role-option-top {
+    margin-bottom: 3px;
+  }
+
+  .form-input {
+    font-size: 16px;
   }
 }
 </style>
