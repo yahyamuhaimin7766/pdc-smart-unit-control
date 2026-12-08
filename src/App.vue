@@ -657,19 +657,18 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 8: LAPORAN & AUDIT (FILTER DATE/BULAN/TAHUN & EXPORT) -->
+      <!-- TAB 8: LAPORAN & AUDIT (KHUSUS ADMIN SAJA)                -->
       <!-- ========================================================= -->
-      <section v-if="activeTab === 'laporan'" class="content-wrap">
+      <section v-if="activeTab === 'laporan' && currentRole === 'Admin'" class="content-wrap">
         <div class="panel-card">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
             <div>
               <h2 class="panel-title">Laporan Rekap &amp; Export Excel (.CSV)</h2>
-              <p class="panel-sub">Filter laporan berdasarkan <strong>Tanggal (Date)</strong>, <strong>Bulan</strong>, atau <strong>Tahun</strong> untuk diunduh oleh Admin.</p>
+              <p class="panel-sub">Filter laporan berdasarkan <strong>Tanggal (Date)</strong>, <strong>Bulan</strong>, atau <strong>Tahun</strong> (Khusus Admin).</p>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-              <button v-if="currentRole === 'Admin'" class="btn btn-primary" :disabled="filteredReportUnits.length === 0" @click="exportCsvReport"><Download :size="16" /> Export Laporan ({{ filteredReportUnits.length }} Unit)</button>
-              <span v-else class="badge badge-amber"> Fitur Export CSV Khusus Role Admin </span>
+              <button class="btn btn-primary" :disabled="filteredReportUnits.length === 0" @click="exportCsvReport"><Download :size="16" /> Export Laporan ({{ filteredReportUnits.length }} Unit)</button>
             </div>
           </div>
 
@@ -953,7 +952,7 @@ const agingOver30Units = computed(() => inStockUnits.value.filter((u) => calcAgi
 const fifoSortedUnits = computed(() => [...inStockUnits.value].sort((a, b) => calcAgingDays(b) - calcAgingDays(a)));
 
 // =========================================================
-// ROLE & NAVIGASI
+// ROLE & NAVIGASI (LAPORAN & AUDIT KHUSUS ADMIN)
 // =========================================================
 const canUseEvakuasi = computed(() => currentRole.value === "QC" || currentRole.value === "Admin");
 
@@ -980,14 +979,22 @@ const visibleMenus = computed(() => {
       icon: AlertTriangle,
       badge: agingOver30Units.value.length || undefined,
       badgeClass: "badge-danger",
-    },
-    { id: "laporan", label: "Laporan & Audit", icon: FileSpreadsheet }
+    }
   );
+
+  // Menu Laporan & Audit hanya ditampilkan untuk Admin
+  if (role === "Admin") {
+    menus.push({ id: "laporan", label: "Laporan & Audit", icon: FileSpreadsheet });
+  }
 
   return menus;
 });
 
 function selectTab(tabId) {
+  if (tabId === "laporan" && currentRole.value !== "Admin") {
+    triggerToast("Akses ditolak: Menu Laporan & Audit hanya untuk Admin.", "error");
+    return;
+  }
   activeTab.value = tabId;
   mobileMenuOpen.value = false;
 }
