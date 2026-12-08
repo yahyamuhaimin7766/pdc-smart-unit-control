@@ -657,18 +657,116 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 8: LAPORAN & AUDIT                                    -->
+      <!-- TAB 8: LAPORAN & AUDIT (FILTER DATE/BULAN/TAHUN & EXPORT) -->
       <!-- ========================================================= -->
       <section v-if="activeTab === 'laporan'" class="content-wrap">
         <div class="panel-card">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
             <div>
               <h2 class="panel-title">Laporan Rekap &amp; Export Excel (.CSV)</h2>
-              <p class="panel-sub">Unduh seluruh data stok aktif, riwayat keluar, dan evakuasi P/C.</p>
+              <p class="panel-sub">Filter laporan berdasarkan <strong>Tanggal (Date)</strong>, <strong>Bulan</strong>, atau <strong>Tahun</strong> untuk diunduh oleh Admin.</p>
             </div>
-            <button class="btn btn-primary" @click="exportCsvReport"><Download :size="16" /> Export Laporan (.CSV)</button>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+              <button v-if="currentRole === 'Admin'" class="btn btn-primary" :disabled="filteredReportUnits.length === 0" @click="exportCsvReport"><Download :size="16" /> Export Laporan ({{ filteredReportUnits.length }} Unit)</button>
+              <span v-else class="badge badge-amber"> Fitur Export CSV Khusus Role Admin </span>
+            </div>
           </div>
 
+          <!-- PANEL FILTER TANGGAL / BULAN / TAHUN -->
+          <div class="report-filter-box">
+            <div class="report-filter-grid">
+              <!-- 1. Mode Periode -->
+              <div class="form-group">
+                <label>Mode Filter Periode</label>
+                <select v-model="reportFilter.mode" class="form-input">
+                  <option value="ALL">Semua Waktu (Semua Data)</option>
+                  <option value="DATE">Per Tanggal (Date Picker)</option>
+                  <option value="MONTH">Per Bulan &amp; Tahun</option>
+                  <option value="YEAR">Per Tahun</option>
+                </select>
+              </div>
+
+              <!-- 2A. Input Date (Jika Mode = DATE) -->
+              <template v-if="reportFilter.mode === 'DATE'">
+                <div class="form-group">
+                  <label>Dari Tanggal</label>
+                  <input v-model="reportFilter.startDate" type="date" class="form-input" />
+                </div>
+                <div class="form-group">
+                  <label>Sampai Tanggal</label>
+                  <input v-model="reportFilter.endDate" type="date" class="form-input" />
+                </div>
+              </template>
+
+              <!-- 2B. Input Bulan & Tahun (Jika Mode = MONTH) -->
+              <template v-if="reportFilter.mode === 'MONTH'">
+                <div class="form-group">
+                  <label>Pilih Bulan</label>
+                  <select v-model="reportFilter.month" class="form-input">
+                    <option v-for="m in MONTH_OPTIONS" :key="m.value" :value="m.value">
+                      {{ m.label }}
+                    </option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Pilih Tahun</label>
+                  <select v-model="reportFilter.year" class="form-input">
+                    <option v-for="y in availableReportYears" :key="y" :value="y">
+                      {{ y }}
+                    </option>
+                  </select>
+                </div>
+              </template>
+
+              <!-- 2C. Input Tahun (Jika Mode = YEAR) -->
+              <template v-if="reportFilter.mode === 'YEAR'">
+                <div class="form-group">
+                  <label>Pilih Tahun</label>
+                  <select v-model="reportFilter.year" class="form-input">
+                    <option v-for="y in availableReportYears" :key="y" :value="y">
+                      {{ y }}
+                    </option>
+                  </select>
+                </div>
+              </template>
+
+              <!-- 3. Acuan Kolom Tanggal -->
+              <div v-if="reportFilter.mode !== 'ALL'" class="form-group">
+                <label>Acuan Waktu</label>
+                <select v-model="reportFilter.dateBasis" class="form-input">
+                  <option value="MASUK">Tanggal Masuk</option>
+                  <option value="KELUAR">Tanggal Keluar / Evakuasi</option>
+                  <option value="BOTH">Masuk atau Keluar</option>
+                </select>
+              </div>
+
+              <!-- 4. Filter Status Unit -->
+              <div class="form-group">
+                <label>Status Unit</label>
+                <select v-model="reportFilter.status" class="form-input">
+                  <option value="ALL">Semua Status</option>
+                  <option value="IN_STOCK">IN_STOCK (Di Yard)</option>
+                  <option value="OUT">OUT (Keluar / Evakuasi)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Tombol Pintasan Cepat & Reset -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1">
+              <div style="font-size: 12.5px; color: #334155; font-weight: 700">
+                Menampilkan <strong>{{ filteredReportUnits.length }}</strong> dari {{ units.length }} total data ({{ activeReportPeriodLabel }})
+              </div>
+
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <button type="button" class="btn btn-outline btn-sm" @click="setReportToday">Hari Ini</button>
+                <button type="button" class="btn btn-outline btn-sm" @click="setReportThisMonth">Bulan Ini</button>
+                <button v-if="reportFilter.mode !== 'ALL' || reportFilter.status !== 'ALL'" type="button" class="btn btn-outline btn-sm" @click="resetReportFilter">Reset Filter</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TABEL PREVIEW HASIL FILTER LAPORAN -->
           <div class="table-wrap" style="margin-top: 14px">
             <table class="data-table">
               <thead>
@@ -679,12 +777,14 @@
                   <th>Asal</th>
                   <th>Lokasi / Kode</th>
                   <th>Status</th>
+                  <th>Tgl Masuk</th>
                   <th>PIC Masuk</th>
+                  <th>Tgl Keluar</th>
                   <th>PIC Keluar</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="u in units.slice(0, 100)" :key="u.vin + u.tanggalMasuk">
+                <tr v-for="u in filteredReportUnits.slice(0, reportDisplayLimit)" :key="u.vin + u.tanggalMasuk">
                   <td class="mono" style="font-weight: 700">{{ u.vin }}</td>
                   <td>{{ u.model }} {{ u.varian }}</td>
                   <td>{{ u.warna }}</td>
@@ -697,17 +797,30 @@
                       {{ u.status }}
                     </span>
                   </td>
+                  <td style="white-space: nowrap; font-size: 12px">
+                    {{ formatDateTime(u.tanggalMasuk) }}
+                  </td>
                   <td>{{ u.picMasuk }}</td>
+                  <td style="white-space: nowrap; font-size: 12px">
+                    {{ u.tanggalKeluar ? formatDateTime(u.tanggalKeluar) : "-" }}
+                  </td>
                   <td>{{ u.picKeluar || "-" }}</td>
+                </tr>
+                <tr v-if="filteredReportUnits.length === 0">
+                  <td colspan="10" style="text-align: center; color: #94a3b8; padding: 24px">Tidak ada data unit pada periode tanggal / bulan / tahun yang dipilih.</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div v-if="filteredReportUnits.length > reportDisplayLimit" style="text-align: center; margin-top: 14px">
+            <button class="btn btn-outline btn-sm" @click="reportDisplayLimit += 100">Tampilkan Lebih Banyak ({{ reportDisplayLimit }} dari {{ filteredReportUnits.length }} baris)</button>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- MODAL OCR SCANNER (KOMPONEN ASLI ANDA, TIDAK DIUBAH) -->
+    <!-- MODAL OCR SCANNER -->
     <VinScannerModal v-if="showOcrModal" :master-list="DEFAULT_VIN_MASTER" @close="showOcrModal = false" @detected="handleOcrDetected" />
 
     <!-- MODAL SETTINGS URL APPS SCRIPT -->
@@ -782,6 +895,21 @@ const ROLE_OPTIONS = [
     desc: "Akses semua menu, evakuasi, laporan & hapus data",
     color: "#003b7e",
   },
+];
+
+const MONTH_OPTIONS = [
+  { value: "01", label: "01 - Januari" },
+  { value: "02", label: "02 - Februari" },
+  { value: "03", label: "03 - Maret" },
+  { value: "04", label: "04 - April" },
+  { value: "05", label: "05 - Mei" },
+  { value: "06", label: "06 - Juni" },
+  { value: "07", label: "07 - Juli" },
+  { value: "08", label: "08 - Agustus" },
+  { value: "09", label: "09 - September" },
+  { value: "10", label: "10 - Oktober" },
+  { value: "11", label: "11 - November" },
+  { value: "12", label: "12 - Desember" },
 ];
 
 const logoError = ref(false);
@@ -935,7 +1063,6 @@ function onLokasiInput() {
   }
 }
 
-// Saran cepat maksimal 6 slot (ringan & tidak membuat Safari/Android freeze)
 const quickSlotSuggestions = computed(() => {
   const q = normalizeSlotCode(formMasuk.lokasi);
   if (!q || q === "P" || q === "C") return [];
@@ -1097,7 +1224,7 @@ async function submitUnitKeluar() {
 }
 
 // =========================================================
-// OCR HANDLER (MENERIMA HASIL DARI VinScannerModal TANPA UBAH SCANNER)
+// OCR HANDLER
 // =========================================================
 function openOcr(target) {
   ocrTarget.value = target;
@@ -1125,13 +1252,11 @@ function handleOcrDetected(payload) {
     return;
   }
 
-  // Isi form Unit Masuk dari Master VIN
   formMasuk.vin = finalVin;
   const payloadModel = typeof payload === "object" ? payload.model : "";
   const payloadVarian = typeof payload === "object" ? payload.varian : "";
   applyMasterVinLookup(finalVin, payloadModel, payloadVarian);
 
-  // Isi Warna jika terbaca oleh scanner
   const rawWarna = typeof payload === "object" ? payload.warna : "";
   const normalizedWarna = normalizeDaihatsuColor(rawWarna);
   if (normalizedWarna) {
@@ -1256,6 +1381,193 @@ function handleSelectSlotFromMap(slot) {
 }
 
 // =========================================================
+// FILTER LAPORAN ADMIN (TANGGAL / BULAN / TAHUN) & EXPORT CSV
+// =========================================================
+function getTodayLocalYMD() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function toLocalYMD(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+const nowInit = new Date();
+const reportDisplayLimit = ref(100);
+const reportFilter = reactive({
+  mode: "ALL", // 'ALL' | 'DATE' | 'MONTH' | 'YEAR'
+  startDate: getTodayLocalYMD(),
+  endDate: getTodayLocalYMD(),
+  month: String(nowInit.getMonth() + 1).padStart(2, "0"),
+  year: String(nowInit.getFullYear()),
+  dateBasis: "MASUK", // 'MASUK' | 'KELUAR' | 'BOTH'
+  status: "ALL", // 'ALL' | 'IN_STOCK' | 'OUT'
+});
+
+const availableReportYears = computed(() => {
+  const yearsSet = new Set([String(new Date().getFullYear())]);
+  for (const u of units.value) {
+    if (u.tanggalMasuk) {
+      const yIn = new Date(u.tanggalMasuk).getFullYear();
+      if (!Number.isNaN(yIn)) yearsSet.add(String(yIn));
+    }
+    if (u.tanggalKeluar) {
+      const yOut = new Date(u.tanggalKeluar).getFullYear();
+      if (!Number.isNaN(yOut)) yearsSet.add(String(yOut));
+    }
+  }
+  return Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+});
+
+function matchDateCondition(isoStr) {
+  const ymd = toLocalYMD(isoStr);
+  if (!ymd) return false;
+
+  if (reportFilter.mode === "DATE") {
+    let start = reportFilter.startDate;
+    let end = reportFilter.endDate;
+    if (start && end && start > end) {
+      const tmp = start;
+      start = end;
+      end = tmp;
+    }
+    if (start && ymd < start) return false;
+    if (end && ymd > end) return false;
+    return true;
+  }
+
+  if (reportFilter.mode === "MONTH") {
+    return ymd.startsWith(`${reportFilter.year}-${reportFilter.month}`);
+  }
+
+  if (reportFilter.mode === "YEAR") {
+    return ymd.startsWith(`${reportFilter.year}-`);
+  }
+
+  return true;
+}
+
+const filteredReportUnits = computed(() => {
+  return units.value.filter((u) => {
+    if (reportFilter.status !== "ALL" && u.status !== reportFilter.status) {
+      return false;
+    }
+
+    if (reportFilter.mode === "ALL") {
+      return true;
+    }
+
+    if (reportFilter.dateBasis === "MASUK") {
+      return matchDateCondition(u.tanggalMasuk);
+    }
+    if (reportFilter.dateBasis === "KELUAR") {
+      return matchDateCondition(u.tanggalKeluar);
+    }
+    return matchDateCondition(u.tanggalMasuk) || matchDateCondition(u.tanggalKeluar);
+  });
+});
+
+const activeReportPeriodLabel = computed(() => {
+  if (reportFilter.mode === "ALL") return "Semua Waktu";
+  if (reportFilter.mode === "DATE") {
+    if (reportFilter.startDate && reportFilter.endDate) {
+      return reportFilter.startDate === reportFilter.endDate ? `Tanggal ${reportFilter.startDate}` : `${reportFilter.startDate} s/d ${reportFilter.endDate}`;
+    }
+    return `Tanggal ${reportFilter.startDate || reportFilter.endDate || "-"}`;
+  }
+  if (reportFilter.mode === "MONTH") {
+    const mObj = MONTH_OPTIONS.find((m) => m.value === reportFilter.month);
+    return `${mObj ? mObj.label.slice(5) : reportFilter.month} ${reportFilter.year}`;
+  }
+  return `Tahun ${reportFilter.year}`;
+});
+
+function setReportToday() {
+  const today = getTodayLocalYMD();
+  reportFilter.mode = "DATE";
+  reportFilter.startDate = today;
+  reportFilter.endDate = today;
+}
+
+function setReportThisMonth() {
+  const now = new Date();
+  reportFilter.mode = "MONTH";
+  reportFilter.month = String(now.getMonth() + 1).padStart(2, "0");
+  reportFilter.year = String(now.getFullYear());
+}
+
+function resetReportFilter() {
+  reportFilter.mode = "ALL";
+  reportFilter.status = "ALL";
+  reportFilter.dateBasis = "MASUK";
+}
+
+function exportCsvReport() {
+  if (currentRole.value !== "Admin") {
+    triggerToast("Hanya role Admin yang dapat mengekspor laporan.", "error");
+    return;
+  }
+
+  const targetList = filteredReportUnits.value;
+  if (targetList.length === 0) {
+    triggerToast("Tidak ada data pada filter yang dipilih untuk diekspor.", "error");
+    return;
+  }
+
+  const headers = ["VIN", "Model", "Varian", "Warna", "Asal", "Lokasi", "Posisi_Parkir", "Status", "Aging_Hari", "Tanggal_Masuk", "PIC_Masuk", "Tanggal_Keluar", "PIC_Keluar", "Tujuan"];
+
+  const rows = targetList.map((u) => [
+    u.vin,
+    u.model,
+    u.varian,
+    u.warna,
+    u.asal,
+    u.lokasi,
+    yardState.value.unitPositionMap[u.vin]?.positionLabel || "-",
+    u.status,
+    calcAgingDays(u),
+    formatDateTime(u.tanggalMasuk),
+    u.picMasuk,
+    u.tanggalKeluar ? formatDateTime(u.tanggalKeluar) : "-",
+    u.picKeluar || "-",
+    u.tujuanKeluar || "-",
+  ]);
+
+  const csvBody = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvBody], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  let suffix = getTodayLocalYMD();
+  if (reportFilter.mode === "DATE") {
+    suffix = `${reportFilter.startDate || "awal"}_sd_${reportFilter.endDate || "akhir"}`;
+  } else if (reportFilter.mode === "MONTH") {
+    suffix = `Bulan_${reportFilter.year}-${reportFilter.month}`;
+  } else if (reportFilter.mode === "YEAR") {
+    suffix = `Tahun_${reportFilter.year}`;
+  }
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", `Laporan_PDC_${suffix}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  triggerToast(`Berhasil mengekspor ${targetList.length} data (${activeReportPeriodLabel.value}).`, "success");
+}
+
+// =========================================================
 // KPI HELPERS & DATA SYNC
 // =========================================================
 function countByAsal(asalName) {
@@ -1312,35 +1624,6 @@ function badgeAksiClass(aksi) {
   if (aksi === "EVAKUASI_LANGSUNG") return "badge-amber";
   if (aksi === "HAPUS_UNIT") return "badge-red";
   return "badge-gray";
-}
-
-function exportCsvReport() {
-  const headers = ["VIN", "Model", "Varian", "Warna", "Asal", "Lokasi", "Posisi_Parkir", "Status", "Aging_Hari", "Tanggal_Masuk", "PIC_Masuk", "Tanggal_Keluar", "PIC_Keluar", "Tujuan"];
-  const rows = units.value.map((u) => [
-    u.vin,
-    u.model,
-    u.varian,
-    u.warna,
-    u.asal,
-    u.lokasi,
-    yardState.value.unitPositionMap[u.vin]?.positionLabel || "-",
-    u.status,
-    calcAgingDays(u),
-    u.tanggalMasuk,
-    u.picMasuk,
-    u.tanggalKeluar,
-    u.picKeluar,
-    u.tujuanKeluar,
-  ]);
-
-  const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].map((r) => r.map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
-
-  const link = document.createElement("a");
-  link.setAttribute("href", encodeURI(csvContent));
-  link.setAttribute("download", `Laporan_PDC_Smart_Unit_${new Date().toISOString().slice(0, 10)}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
 }
 
 async function syncData(showFeedback = false) {
@@ -1823,6 +2106,20 @@ onMounted(() => {
   font-size: 12.5px;
   color: #64748b;
   margin: 3px 0 0;
+}
+
+.report-filter-box {
+  margin-top: 14px;
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+.report-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
 }
 
 .form-grid {
