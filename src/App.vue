@@ -97,9 +97,9 @@
 
           <div class="role-pill">
             <UserCheck :size="15" color="#003B7E" />
-            <span
-              ><strong>{{ currentRole.toUpperCase() }}</strong> • {{ currentPic }}</span
-            >
+            <span>
+              <strong>{{ currentRole.toUpperCase() }}</strong> • {{ currentPic }}
+            </span>
           </div>
           <button class="btn btn-outline btn-sm" @click="openSwitchRole"><ArrowLeftRight :size="14" /> Ganti Role</button>
         </div>
@@ -373,19 +373,24 @@
                 <div v-else>
                   <input
                     v-model="formMasuk.lokasi"
-                    list="available-yard-slots"
                     type="text"
                     class="form-input mono"
                     placeholder="Contoh: 1U-01, 5U-30, 10S-107"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
                     required
                     @input="onLokasiInput"
                     @blur="formMasuk.lokasi = normalizeSlotCode(formMasuk.lokasi)"
                   />
-                  <datalist id="available-yard-slots">
-                    <option v-for="s in availableSlotsForDropdown" :key="s.code" :value="s.code">
-                      {{ s.count === 0 ? `${s.code} — Kosong (0/2: Depan & Belakang)` : `${s.code} — Sisa Belakang (1/2 terisi ${s.depan?.vin})` }}
-                    </option>
-                  </datalist>
+
+                  <!-- Saran Cepat Maksimal 6 Slot (Ringan, Tanpa Freeze di iOS/Android) -->
+                  <div v-if="quickSlotSuggestions.length > 0" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px">
+                    <button v-for="s in quickSlotSuggestions" :key="s.code" type="button" class="btn btn-outline btn-sm mono" style="padding: 4px 9px; font-size: 11.5px" @click="formMasuk.lokasi = s.code">
+                      {{ s.code }} ({{ s.count }}/2)
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -577,7 +582,9 @@
                 <span class="tandem-label">DEPAN</span>
                 <template v-if="slot.depan">
                   <div class="tandem-info">
-                    <div class="mono" style="font-weight: 700; font-size: 11px">{{ slot.depan.vin }}</div>
+                    <div class="mono" style="font-weight: 700; font-size: 11px">
+                      {{ slot.depan.vin }}
+                    </div>
                     <div style="font-size: 10.5px; color: #475569">{{ slot.depan.model }} • {{ slot.depan.warna }}</div>
                   </div>
                 </template>
@@ -588,7 +595,9 @@
                 <span class="tandem-label">BLKNG</span>
                 <template v-if="slot.belakang">
                   <div class="tandem-info">
-                    <div class="mono" style="font-weight: 700; font-size: 11px">{{ slot.belakang.vin }}</div>
+                    <div class="mono" style="font-weight: 700; font-size: 11px">
+                      {{ slot.belakang.vin }}
+                    </div>
                     <div style="font-size: 10.5px; color: #475569">{{ slot.belakang.model }} • {{ slot.belakang.warna }}</div>
                   </div>
                 </template>
@@ -915,14 +924,34 @@ function setModeMasuk(mode) {
 }
 
 function onLokasiInput() {
-  const upper = String(formMasuk.lokasi || "")
-    .trim()
-    .toUpperCase();
-  if ((upper === "P" || upper === "C") && canUseEvakuasi.value) {
-    formMasuk.modeMasuk = "EVAKUASI";
+  const upper = String(formMasuk.lokasi || "").toUpperCase();
+  if (formMasuk.lokasi !== upper) {
     formMasuk.lokasi = upper;
   }
+  const trimmed = upper.trim();
+  if ((trimmed === "P" || trimmed === "C") && canUseEvakuasi.value) {
+    formMasuk.modeMasuk = "EVAKUASI";
+    formMasuk.lokasi = trimmed;
+  }
 }
+
+// Saran cepat maksimal 6 slot (ringan & tidak membuat Safari/Android freeze)
+const quickSlotSuggestions = computed(() => {
+  const q = normalizeSlotCode(formMasuk.lokasi);
+  if (!q || q === "P" || q === "C") return [];
+
+  const results = [];
+  const slots = yardState.value.slots;
+  for (let i = 0; i < slots.length; i++) {
+    const s = slots[i];
+    if (s.count < MAX_UNITS_PER_SLOT && s.code.startsWith(q)) {
+      if (s.code === q) return [];
+      results.push(s);
+      if (results.length >= 6) break;
+    }
+  }
+  return results;
+});
 
 function applyMasterVinLookup(vinStr, fallbackModel = "", fallbackVarian = "") {
   const match = lookupVinMaster(vinStr, DEFAULT_VIN_MASTER);
@@ -953,8 +982,6 @@ function onManualVinInput() {
     .replace(/[^A-Z0-9]/g, "");
   applyMasterVinLookup(formMasuk.vin);
 }
-
-const availableSlotsForDropdown = computed(() => yardState.value.slots.filter((s) => s.count < MAX_UNITS_PER_SLOT));
 
 const selectedSlotPreview = computed(() => {
   const code = normalizeSlotCode(formMasuk.lokasi);
