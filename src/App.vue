@@ -48,7 +48,7 @@
   <!-- MAIN LAYOUT                                               -->
   <!-- ========================================================= -->
   <div v-else class="app-shell">
-    <!-- BACKDROP MOBILE: KETUK AREA LUAR UNTUK MENUTUP SIDEBAR -->
+    <!-- BACKDROP MOBILE -->
     <div v-if="mobileMenuOpen" class="mobile-backdrop" @click="mobileMenuOpen = false"></div>
 
     <!-- SIDEBAR -->
@@ -297,7 +297,7 @@
             Scan OCR otomatis mengisi <strong>VIN</strong>, <strong>Model/Jenis</strong>, <strong>Varian/Tipe</strong> dari Master VIN, serta <strong>Warna</strong>. 1 lokasi maksimal <strong>2 unit</strong> (Depan &amp; Belakang).
           </p>
 
-          <!-- Pilihan Mode Khusus QC & Admin (Security tidak punya akses Evakuasi) -->
+          <!-- Pilihan Mode Khusus QC & Admin -->
           <div v-if="canUseEvakuasi" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px">
             <button type="button" class="mode-btn" :class="{ active: formMasuk.modeMasuk === 'YARD' }" @click="setModeMasuk('YARD')">
               <Warehouse :size="16" />
@@ -338,13 +338,13 @@
                 </div>
               </div>
 
-              <!-- Model (Otomatis dari Master VIN, tanpa dropdown opsi) -->
+              <!-- Model (Otomatis dari Master VIN) -->
               <div class="form-group">
                 <label>Jenis / Model Mobil (Master VIN)</label>
                 <input v-model="formMasuk.model" type="text" class="form-input" :class="{ 'input-locked': vinMasterMatched }" placeholder="Otomatis terisi dari OCR / VIN..." :readonly="vinMasterMatched" required />
               </div>
 
-              <!-- Varian (Otomatis dari Master VIN, tanpa dropdown opsi) -->
+              <!-- Varian (Otomatis dari Master VIN) -->
               <div class="form-group">
                 <label>Varian / Tipe (Master VIN)</label>
                 <input v-model="formMasuk.varian" type="text" class="form-input" :class="{ 'input-locked': vinMasterMatched }" placeholder="Otomatis terisi dari OCR / VIN..." :readonly="vinMasterMatched" required />
@@ -355,7 +355,7 @@
                 <label>Warna Unit</label>
                 <select v-model="formMasuk.warna" class="form-input" required>
                   <option value="" disabled>Pilih Warna / Otomatis OCR</option>
-                  <option v-for="w in DAIHATSU_COLORS" :key="w" :value="w">{{ w }}</option>
+                  <option v-for="w in availableColorOptions" :key="w" :value="w">{{ w }}</option>
                 </select>
               </div>
 
@@ -517,10 +517,9 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 6: LOKASI & EVAKUASI (PETA 1.353 SLOT DEPAN/BELAKANG) -->
+      <!-- TAB 6: LOKASI & EVAKUASI                                  -->
       <!-- ========================================================= -->
       <section v-if="activeTab === 'lokasi'" class="content-wrap">
-        <!-- Ringkasan Kapasitas Slot -->
         <div class="kpi-grid" style="margin-bottom: 16px">
           <div class="kpi-card">
             <div class="kpi-head"><span>TOTAL SLOT PARKIR</span></div>
@@ -550,7 +549,6 @@
             <p class="panel-sub">Klik slot yang masih kosong (<strong>0/2</strong> atau <strong>1/2</strong>) untuk langsung menginput unit ke lokasi tersebut.</p>
           </div>
 
-          <!-- Filter Blok, Status Kapasitas, dan Cari Slot/VIN -->
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px">
             <select v-model="selectedBlockFilter" class="form-input" style="width: 185px">
               <option value="ALL">Semua Blok (23 Blok)</option>
@@ -568,7 +566,6 @@
             <input v-model="slotSearchQuery" type="text" class="form-input" style="flex: 1; min-width: 220px" placeholder="Cari kode lokasi (misal 10S-107) atau nomor VIN..." />
           </div>
 
-          <!-- Grid Kartu Lokasi Tandem (Depan & Belakang) -->
           <div class="yard-grid" style="margin-top: 16px">
             <div v-for="slot in displayedSlots" :key="slot.code" class="yard-slot-card" :class="'slot-card-' + slot.status.toLowerCase()" @click="handleSelectSlotFromMap(slot)">
               <div class="slot-card-head">
@@ -576,7 +573,6 @@
                 <span class="slot-cap-badge" :class="'cap-' + slot.status.toLowerCase()"> {{ slot.count }}/2 </span>
               </div>
 
-              <!-- Posisi 1: DEPAN -->
               <div class="tandem-row" :class="{ filled: Boolean(slot.depan) }">
                 <span class="tandem-label">DEPAN</span>
                 <template v-if="slot.depan">
@@ -588,7 +584,6 @@
                 <span v-else class="tandem-empty">Kosong</span>
               </div>
 
-              <!-- Posisi 2: BELAKANG -->
               <div class="tandem-row" :class="{ filled: Boolean(slot.belakang) }">
                 <span class="tandem-label">BLKNG</span>
                 <template v-if="slot.belakang">
@@ -703,7 +698,7 @@
       </section>
     </main>
 
-    <!-- MODAL OCR SCANNER (TIDAK DIUBAH) -->
+    <!-- MODAL OCR SCANNER (KOMPONEN ASLI ANDA, TIDAK DIUBAH) -->
     <VinScannerModal v-if="showOcrModal" :master-list="DEFAULT_VIN_MASTER" @close="showOcrModal = false" @detected="handleOcrDetected" />
 
     <!-- MODAL SETTINGS URL APPS SCRIPT -->
@@ -745,7 +740,7 @@ import {
 } from "lucide-vue-next";
 
 import VinScannerModal from "./components/VinScannerModal.vue";
-import { DEFAULT_VIN_MASTER, DAIHATSU_COLORS, lookupVinMaster } from "./data/vinMaster.js";
+import { DEFAULT_VIN_MASTER, DAIHATSU_COLORS, lookupVinMaster, normalizeDaihatsuColor } from "./data/vinMaster.js";
 import { ALL_YARD_BLOCKS, MAX_UNITS_PER_SLOT, normalizeSlotCode, buildYardState } from "./data/yardLocations.js";
 import { getApiUrl, setApiUrlOverride, loadCachedData, fetchAllUnits, postAction } from "./services/api.js";
 
@@ -810,7 +805,7 @@ function triggerToast(message, type = "success") {
 }
 
 // =========================================================
-// STATE YARD & SLOT (1.353 SLOT, MAKS 2 UNIT DEPAN/BELAKANG)
+// STATE YARD & SLOT (MAKS 2 UNIT DEPAN/BELAKANG)
 // =========================================================
 const yardState = computed(() => buildYardState(units.value));
 
@@ -892,7 +887,7 @@ function openSwitchRole() {
 }
 
 // =========================================================
-// FORM UNIT MASUK & AUTO-FILL MASTER VIN (TANPA DROPDOWN MODEL/VARIAN)
+// FORM UNIT MASUK & AUTO-FILL MASTER VIN
 // =========================================================
 const formMasuk = reactive({
   modeMasuk: "YARD",
@@ -905,6 +900,13 @@ const formMasuk = reactive({
 });
 
 const vinMasterMatched = ref(false);
+
+const availableColorOptions = computed(() => {
+  if (formMasuk.warna && !DAIHATSU_COLORS.includes(formMasuk.warna)) {
+    return [formMasuk.warna, ...DAIHATSU_COLORS];
+  }
+  return DAIHATSU_COLORS;
+});
 
 function setModeMasuk(mode) {
   if (mode === "EVAKUASI" && !canUseEvakuasi.value) return;
@@ -925,6 +927,7 @@ function onLokasiInput() {
 function applyMasterVinLookup(vinStr, fallbackModel = "", fallbackVarian = "") {
   const match = lookupVinMaster(vinStr, DEFAULT_VIN_MASTER);
   if (match && match.model) {
+    formMasuk.vin = match.correctedVin || vinStr;
     formMasuk.model = String(match.model).toUpperCase();
     formMasuk.varian = String(match.varian || "-").toUpperCase();
     vinMasterMatched.value = true;
@@ -1067,40 +1070,8 @@ async function submitUnitKeluar() {
 }
 
 // =========================================================
-// OCR HANDLER (MENGGUNAKAN OUTPUT VinScannerModal TANPA UBAH SCANNER)
+// OCR HANDLER (MENERIMA HASIL DARI VinScannerModal TANPA UBAH SCANNER)
 // =========================================================
-const COLOR_CODE_MAP = [
-  { key: "WHITE", aliases: ["ICY WHITE", "SOLID WHITE", "WHITE", "PUTIH", "W09", "W19", "W24", "W01"] },
-  { key: "BLACK", aliases: ["ULTRA BLACK", "BLACK SOLID", "BLACK", "HITAM", "X07", "X12", "X13", "209"] },
-  { key: "SILVER", aliases: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER", "S28", "S40", "1E0"] },
-  { key: "DARK GREY", aliases: ["DARK GREY", "DARK GRAY", "1E7", "1G3", "1G6", "S38"] },
-  { key: "GREY", aliases: ["GREY", "GRAY", "ABU", "1E7", "1G3", "1G6", "S38"] },
-  { key: "RED", aliases: ["SCARLET RED", "COMPANION RED", "RED", "MERAH", "R67", "R71", "R75", "3Q3"] },
-  { key: "ORANGE", aliases: ["ORANGE", "R72", "4R8"] },
-  { key: "YELLOW", aliases: ["YELLOW", "KUNING", "Y13", "5B7"] },
-  { key: "BRONZE", aliases: ["BRONZE", "COKLAT", "T22", "4T3"] },
-  { key: "BLUE", aliases: ["BLUE", "BIRU", "B79", "8X2"] },
-  { key: "GREEN", aliases: ["GREEN", "HIJAU", "G55", "6W2"] },
-];
-
-function resolveColorFromMasterList(rawWarna) {
-  if (!rawWarna || !Array.isArray(DAIHATSU_COLORS)) return "";
-  const upper = String(rawWarna).toUpperCase().trim();
-
-  const exact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === upper);
-  if (exact) return exact;
-
-  for (const rule of COLOR_CODE_MAP) {
-    if (rule.aliases.some((alias) => upper.includes(alias))) {
-      const foundExact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === rule.key);
-      if (foundExact) return foundExact;
-      const foundPartial = DAIHATSU_COLORS.find((c) => String(c).toUpperCase().includes(rule.key));
-      if (foundPartial) return foundPartial;
-    }
-  }
-  return "";
-}
-
 function openOcr(target) {
   ocrTarget.value = target;
   showOcrModal.value = true;
@@ -1109,41 +1080,47 @@ function openOcr(target) {
 function handleOcrDetected(payload) {
   showOcrModal.value = false;
 
-  const vin = (typeof payload === "string" ? payload : payload?.vin || "").trim().toUpperCase();
-  if (!vin) return;
+  const rawVin = (typeof payload === "string" ? payload : payload?.vin || "").trim().toUpperCase();
+  if (!rawVin) return;
 
-  const payloadModel = typeof payload === "object" ? payload.model : "";
-  const payloadVarian = typeof payload === "object" ? payload.varian : "";
-  const rawWarna = typeof payload === "object" ? payload.warna : "";
-  const matchedWarna = resolveColorFromMasterList(rawWarna);
+  const masterMatch = lookupVinMaster(rawVin, DEFAULT_VIN_MASTER);
+  const finalVin = masterMatch?.correctedVin || rawVin;
 
   if (ocrTarget.value === "search") {
-    searchQuery.value = vin;
-    triggerToast(`VIN terbaca: ${vin}`, "success");
+    searchQuery.value = finalVin;
+    triggerToast(`VIN terbaca: ${finalVin}`, "success");
     return;
   }
 
   if (ocrTarget.value === "keluar") {
-    formKeluar.vin = vin;
-    triggerToast(`VIN terbaca: ${vin}`, "success");
+    formKeluar.vin = finalVin;
+    triggerToast(`VIN terbaca: ${finalVin}`, "success");
     return;
   }
 
-  formMasuk.vin = vin;
-  applyMasterVinLookup(vin, payloadModel, payloadVarian);
+  // Isi form Unit Masuk dari Master VIN
+  formMasuk.vin = finalVin;
+  const payloadModel = typeof payload === "object" ? payload.model : "";
+  const payloadVarian = typeof payload === "object" ? payload.varian : "";
+  applyMasterVinLookup(finalVin, payloadModel, payloadVarian);
 
-  if (matchedWarna) {
-    formMasuk.warna = matchedWarna;
+  // Isi Warna jika terbaca oleh scanner
+  const rawWarna = typeof payload === "object" ? payload.warna : "";
+  const normalizedWarna = normalizeDaihatsuColor(rawWarna);
+  if (normalizedWarna) {
+    formMasuk.warna = normalizedWarna;
+  } else if (rawWarna) {
+    formMasuk.warna = String(rawWarna).toUpperCase().trim();
   }
 
   const infoParts = [];
   if (formMasuk.model) infoParts.push(`${formMasuk.model} ${formMasuk.varian}`.trim());
-  if (matchedWarna) infoParts.push(`Warna: ${matchedWarna}`);
+  if (formMasuk.warna) infoParts.push(`Warna: ${formMasuk.warna}`);
 
   if (infoParts.length > 0) {
-    triggerToast(`OCR Terdeteksi: ${vin} → ${infoParts.join(" • ")}`, "success");
+    triggerToast(`OCR Terdeteksi: ${finalVin} → ${infoParts.join(" • ")}`, "success");
   } else {
-    triggerToast(`VIN terbaca: ${vin}`, "success");
+    triggerToast(`VIN terbaca: ${finalVin}`, "success");
   }
 }
 
@@ -1369,14 +1346,37 @@ onMounted(() => {
 });
 </script>
 
+<!-- STYLE GLOBAL UNTUK POPUP VinScannerModal AGAR SELALU TAMPIL DI ATAS SEMUA ELEMEN -->
+<style>
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 9999;
+}
+
+.modal-box {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 18px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+}
+</style>
+
 <style scoped>
 * {
   box-sizing: border-box;
 }
 
-/* ========================================================= */
-/* ROLE GATE: 100% RESPONSIVE UNTUK SEMUA RESOLUSI HP & DESKTOP */
-/* ========================================================= */
 .role-gate-overlay {
   position: fixed;
   inset: 0;
@@ -1568,9 +1568,6 @@ onMounted(() => {
   min-height: 46px;
 }
 
-/* ========================================================= */
-/* MAIN APP SHELL & SIDEBAR                                  */
-/* ========================================================= */
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -1881,7 +1878,6 @@ onMounted(() => {
   color: #991b1b;
 }
 
-/* GRID PETA SLOT YARD (DEPAN & BELAKANG) */
 .yard-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
@@ -2142,7 +2138,6 @@ onMounted(() => {
   }
 }
 
-/* RESPONSIVE HP & TABLET */
 @media (max-width: 820px) {
   .sidebar {
     transform: translateX(-100%);

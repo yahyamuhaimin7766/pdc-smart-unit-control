@@ -1,162 +1,229 @@
-export const DAIHATSU_MODELS = ["SIGRA", "AYLA", "TERIOS", "NEW XENIA", "XENIA", "ROCKY", "SIRION", "GRAN MAX PU", "GRAN MAX MB", "GRAN MAX BV", "LUXIO"];
-
-export const DAIHATSU_VARIANTS = ["1.0 D", "1.0 M", "1.2 X", "1.2 R", "1.2 R DELUXE", "1.3 X", "1.3 R", "1.3 R ADS", "1.5 R", "1.5 R CUSTOM", "1.5 X", "R", "X", "M", "D", "1.3 PU", "1.5 PU", "1.3 BV", "1.3 D", "1.5 M"];
-
-export const DAIHATSU_COLORS = ["BLACK", "WHITE", "SILVER", "RED", "YELLOW", "GREY", "BRONZE", "ORANGE", "GREEN"];
-
-// Kamus kode warna & alias stiker kaca Astra Daihatsu -> 9 warna standar DAIHATSU_COLORS
-const COLOR_ALIAS_RULES = [
-  { target: "BLACK", patterns: ["ULTRA BLACK SOLID", "ULTRA BLACK", "BLACK SOLID", "BLACK", "HITAM", "X07", "X12", "X13", "209"] },
-  { target: "WHITE", patterns: ["ICY WHITE", "SOLID WHITE", "WHITE", "PUTIH", "W09", "W19", "W24", "W01"] },
-  { target: "SILVER", patterns: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER METALLIC", "SILVER", "S28", "S40", "1E0", "1G3"] },
-  { target: "RED", patterns: ["SCARLET RED", "COMPANION RED", "RED METALLIC", "RED", "MERAH", "R67", "R71", "R75", "3Q3"] },
-  { target: "YELLOW", patterns: ["YELLOW METALLIC", "YELLOW", "KUNING", "Y13", "5B7"] },
-  { target: "GREY", patterns: ["DARK GREY METALLIC", "DARK GREY", "DARK GRAY", "GREY METALLIC", "GREY", "GRAY", "ABU", "1E7", "1G6", "S38"] },
-  { target: "BRONZE", patterns: ["BRONZE METALLIC", "BRONZE", "COKLAT", "T22", "4T3"] },
-  { target: "ORANGE", patterns: ["ORANGE METALLIC", "ORANGE", "R72", "4R8"] },
-  { target: "GREEN", patterns: ["GREEN METALLIC", "GREEN", "HIJAU", "G55", "6W2"] },
-];
-
 export const DEFAULT_VIN_MASTER = [
-  // SIGRA
-  { prefix: "MHKS6GJ1", model: "SIGRA", varian: "1.0 D" },
-  { prefix: "MHKS6GJ2", model: "SIGRA", varian: "1.0 M" },
-  { prefix: "MHKS6GJ3", model: "SIGRA", varian: "1.2 X" },
-  { prefix: "MHKS6GJ6", model: "SIGRA", varian: "1.2 R" },
-  { prefix: "MHKS6GJ7", model: "SIGRA", varian: "1.2 R DELUXE" },
-  // AYLA
-  { prefix: "MHKA6GJ1", model: "AYLA", varian: "1.0 M" },
-  { prefix: "MHKA6GJ2", model: "AYLA", varian: "1.0 X" },
-  { prefix: "MHKA6GJ6", model: "AYLA", varian: "1.2 R" },
-  // TERIOS
-  { prefix: "MHKG8FA2", model: "TERIOS", varian: "1.5 X" },
-  { prefix: "MHKG8FA3", model: "TERIOS", varian: "1.5 R" },
-  { prefix: "MHKG8FA4", model: "TERIOS", varian: "1.5 R CUSTOM" },
-  // NEW XENIA
-  { prefix: "MHKAA1BA", model: "NEW XENIA", varian: "1.3 M" },
-  { prefix: "MHKAA1BB", model: "NEW XENIA", varian: "1.3 X" },
-  { prefix: "MHKAA1BC", model: "NEW XENIA", varian: "1.3 R" },
-  { prefix: "MHKAA2BC", model: "NEW XENIA", varian: "1.5 R" },
-  // ROCKY
-  { prefix: "MHKA2BA1", model: "ROCKY", varian: "1.2 M" },
-  { prefix: "MHKA2BA2", model: "ROCKY", varian: "1.2 X" },
-  { prefix: "MHKA2BB3", model: "ROCKY", varian: "1.0 R" },
-  // GRAN MAX & LUXIO
-  { prefix: "MHKP3CA1", model: "GRAN MAX PU", varian: "1.3 PU" },
-  { prefix: "MHKP3CA2", model: "GRAN MAX PU", varian: "1.5 PU" },
-  { prefix: "MHKB3BA1", model: "GRAN MAX MB", varian: "1.3 D" },
-  { prefix: "MHKB3BA2", model: "GRAN MAX MB", varian: "1.5 M" },
-  { prefix: "MHKL3BA1", model: "LUXIO", varian: "1.5 X" },
+  { prefix: "MHKV5EA1J", model: "XENIA", varian: "X 1.3" },
+  { prefix: "MHKV5EA2J", model: "XENIA", varian: "R" },
+  { prefix: "MHKV5EB1J", model: "XENIA", varian: "X" },
+  { prefix: "MHKV5EB2J", model: "XENIA", varian: "R" },
+  { prefix: "MHKV5FA2J", model: "XENIA", varian: "R-1.5" },
+  { prefix: "MHKV5FB2J", model: "XENIA", varian: "R-1.5" },
+  { prefix: "MHKG8FA1J", model: "TERIOS", varian: "X" },
+  { prefix: "MHKG8FA2J", model: "TERIOS", varian: "R" },
+  { prefix: "MHKG8FB1J", model: "TERIOS", varian: "X" },
+  { prefix: "MHKG8FB2J", model: "TERIOS", varian: "R" },
+  { prefix: "MHKV3BA3J", model: "MINIBUS", varian: "1.3 FH" },
+  { prefix: "MHKV3BA6J", model: "MINIBUS", varian: "1.3 FF FH" },
+  { prefix: "MHKV3CA3J", model: "MINIBUS", varian: "1.5 PS FH" },
+  { prefix: "MHKV3FA3J", model: "NEW MINIBUS", varian: "1.5 D" },
+  { prefix: "MHKW3CA1J", model: "LUXIO", varian: "D" },
+  { prefix: "MHKW3CA3J", model: "LUXIO", varian: "X" },
+  { prefix: "MHKW3CB3J", model: "LUXIO", varian: "X" },
+  { prefix: "MHKB3BA1J", model: "BLINDVAN", varian: "1.3" },
+  { prefix: "MHKB3CA1J", model: "BLINDVAN", varian: "1.3" },
+  { prefix: "MHKS4DA1J", model: "AYLA", varian: "D+" },
+  { prefix: "MHKS4DA2J", model: "AYLA", varian: "M" },
+  { prefix: "MHKS4DA3J", model: "AYLA", varian: "X" },
+  { prefix: "MHKS4DB2J", model: "AYLA", varian: "M" },
+  { prefix: "MHKS4DB3J", model: "AYLA", varian: "X" },
+  { prefix: "MHKS4GA4J", model: "AYLA", varian: "X-1.2" },
+  { prefix: "MHKS4GA5J", model: "AYLA", varian: "R-1.2" },
+  { prefix: "MHKS4GB4J", model: "AYLA", varian: "X-1.2" },
+  { prefix: "MHKS4GB5J", model: "AYLA", varian: "R-1.2" },
+  { prefix: "MHKS6DJ1J", model: "SIGRA", varian: "D" },
+  { prefix: "MHKS6DJ2J", model: "SIGRA", varian: "M" },
+  { prefix: "MHKS6GJ3J", model: "SIGRA", varian: "X" },
+  { prefix: "MHKS6GJ6J", model: "SIGRA", varian: "R" },
+  { prefix: "MHKS6GK6J", model: "SIGRA", varian: "R" },
+  { prefix: "MHKS6GK3J", model: "SIGRA", varian: "X" },
+  { prefix: "PM2M804S1", model: "SIRION", varian: "STD" },
+  { prefix: "MHKB3FA1J", model: "BLINDVAN", varian: "1.5" },
+  { prefix: "MHKP3BA1J", model: "PICK UP", varian: "1.3" },
+  { prefix: "MHKT3CA1J", model: "PICK UP", varian: "1.5 3W" },
+  { prefix: "MHKT3BA1J", model: "PICK UP", varian: "1.3 3W" },
+  { prefix: "MHKP3FA1J", model: "PICK UP", varian: "1.5 STD" },
+  { prefix: "MHKT3FA1J", model: "PICK UP", varian: "1.5 3W" },
+  { prefix: "MHKAA1AA1", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA2", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA3", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA4", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA5", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA7", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA8", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AAX", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA6", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA0", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAA1AA9", model: "ROCKY", varian: "R" },
+  { prefix: "MHKAB1AA0", model: "ROCKY", varian: "1.2" },
+  { prefix: "MHKAB1AA1", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA2", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA3", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA4", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA5", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA6", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA7", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA8", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AA9", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "MHKAB1AAX", model: "ROCKY", varian: "X-1.2" },
+  { prefix: "PM2M804S3", model: "SIRION", varian: "STD" },
+  { prefix: "MHKAA1AY0", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY1", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY2", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY3", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY4", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY5", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY6", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY7", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY8", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AY9", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAA1AYX", model: "NEW XENIA", varian: "X 1.3" },
+  { prefix: "MHKAB1AY0", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY3", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY8", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY2", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY6", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY4", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY5", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY7", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AYX", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY1", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAB1AY9", model: "NEW XENIA", varian: "R 1.5" },
+  { prefix: "MHKAA1AC0", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC1", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC2", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC3", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC4", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC5", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC6", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC7", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC8", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1AC9", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAA1ACX", model: "NEW AYLA", varian: "X" },
+  { prefix: "MHKAB1AC0", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC1", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC2", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC3", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC4", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC5", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC6", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC7", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC8", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1AC9", model: "NEW AYLA", varian: "R" },
+  { prefix: "MHKAB1ACX", model: "NEW AYLA", varian: "R" },
 ];
 
-export function normalizeDaihatsuColor(rawText) {
-  if (!rawText) return "";
-  const upper = String(rawText)
-    .toUpperCase()
-    .replace(/[^A-Z0-9\s/-]/g, " ");
+export const DAIHATSU_MODELS = [...new Set(DEFAULT_VIN_MASTER.map((item) => item.model))];
+export const DAIHATSU_VARIANTS = [...new Set(DEFAULT_VIN_MASTER.map((item) => item.varian))];
+
+export const DAIHATSU_COLORS = ["WHITE", "BLACK", "SILVER", "DARK GREY", "GREY", "RED", "ORANGE", "YELLOW", "BRONZE", "BLUE", "GREEN"];
+
+const COLOR_ALIAS_RULES = [
+  { color: "WHITE", keywords: ["ICY WHITE", "SOLID WHITE", "WHITE", "PUTIH", "W09", "W19", "W24", "W01"] },
+  { color: "BLACK", keywords: ["ULTRA BLACK", "BLACK SOLID", "BLACK ME", "BLACK", "HITAM", "X07", "X12", "X13", "209"] },
+  { color: "SILVER", keywords: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER", "S28", "S40", "1E0"] },
+  { color: "DARK GREY", keywords: ["DARK GREY", "DARK GRAY", "GUN METAL", "1E7", "1G3", "1G6", "S38"] },
+  { color: "GREY", keywords: ["GREY", "GRAY", "ABU"] },
+  { color: "RED", keywords: ["DARK RED", "SCARLET RED", "COMPAGNO RED", "COMPANION RED", "RED", "MERAH", "3Q3", "R67", "R71", "R75"] },
+  { color: "ORANGE", keywords: ["ORANGE", "R72", "4R8"] },
+  { color: "YELLOW", keywords: ["YELLOW", "KUNING", "Y13", "5B7"] },
+  { color: "BRONZE", keywords: ["BRONZE", "COKLAT", "T22", "4T3"] },
+  { color: "BLUE", keywords: ["BLUE", "BIRU", "B79", "8X2"] },
+  { color: "GREEN", keywords: ["GREEN", "HIJAU", "G55", "6W2"] },
+];
+
+export function normalizeDaihatsuColor(rawWarna) {
+  if (!rawWarna) return "";
+  const upper = String(rawWarna).toUpperCase().trim();
+
+  if (DAIHATSU_COLORS.includes(upper)) return upper;
 
   for (const rule of COLOR_ALIAS_RULES) {
-    for (const pat of rule.patterns) {
-      const regex = new RegExp(`(^|[^A-Z0-9])${pat}([^A-Z0-9]|$)`);
-      if (regex.test(upper)) {
-        return rule.target;
-      }
+    if (rule.keywords.some((kw) => upper.includes(kw))) {
+      return rule.color;
     }
   }
   return "";
 }
 
-export function lookupVinMaster(vin, masterList = DEFAULT_VIN_MASTER) {
-  if (!vin) return null;
-  const clean = String(vin)
-    .trim()
+export function normalizeVinOcr(rawVin) {
+  let clean = String(rawVin || "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
-  if (clean.length < 6) return null;
 
-  for (const item of masterList) {
-    if (clean.startsWith(item.prefix.toUpperCase())) {
-      return { model: item.model, varian: item.varian };
+  if (clean.startsWith("NHK")) clean = "MHK" + clean.slice(3);
+  if (clean.startsWith("MHH")) clean = "MHK" + clean.slice(3);
+
+  // Pada 17 digit VIN standar ISO 3779, 6 digit terakhir (posisi 12-17) selalu angka seri
+  if (clean.length === 17) {
+    const head = clean.slice(0, 11).replace(/O/g, "0").replace(/Q/g, "0");
+    const tail = clean.slice(11).replace(/[OQ]/g, "0").replace(/[IL]/g, "1").replace(/Z/g, "2").replace(/S/g, "5").replace(/B/g, "8");
+    clean = head + tail;
+  }
+
+  return clean;
+}
+
+export function lookupVinMaster(vin, masterList = DEFAULT_VIN_MASTER) {
+  const list = Array.isArray(masterList) && masterList.length > 0 ? masterList : DEFAULT_VIN_MASTER;
+  const normalized = normalizeVinOcr(vin);
+  if (normalized.length < 8) return null;
+
+  // Urutkan prefix terpanjang lebih dulu agar pencocokan 9 karakter selalu diprioritaskan
+  const sorted = [...list].sort((a, b) => b.prefix.length - a.prefix.length);
+
+  for (const item of sorted) {
+    const p = String(item.prefix || "")
+      .toUpperCase()
+      .trim();
+    if (p && normalized.startsWith(p)) {
+      return {
+        prefix: p,
+        model: item.model,
+        varian: item.varian,
+        correctedVin: normalized,
+      };
     }
   }
+
+  // Toleransi 1 karakter mirip OCR pada digit ke-5 s/d ke-9 (misal 8<->B, 0<->O, 1<->I, 5<->S)
+  const toGlyph = (s) => s.replace(/0/g, "O").replace(/1/g, "I").replace(/8/g, "B").replace(/5/g, "S");
+
+  const normGlyph9 = toGlyph(normalized.slice(0, 9));
+  for (const item of sorted) {
+    const p = String(item.prefix || "")
+      .toUpperCase()
+      .trim();
+    if (p.length === 9 && toGlyph(p) === normGlyph9) {
+      return {
+        prefix: p,
+        model: item.model,
+        varian: item.varian,
+        correctedVin: p + normalized.slice(9),
+      };
+    }
+  }
+
   return null;
 }
 
-/**
- * Mengekstrak VIN (17 karakter), Model, Varian, dan Warna sekaligus dari teks stiker kaca
- */
-export function extractStickerInfoFromText(rawText, masterList = DEFAULT_VIN_MASTER) {
-  const upper = String(rawText || "").toUpperCase();
-  const lines = upper
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  // 1. Cari VIN 17 karakter (diawali MHK untuk Daihatsu Indonesia atau 17 alfanumerik valid)
-  const compact = upper.replace(/[^A-Z0-9]/g, " ");
-  const tokens = compact.split(/\s+/);
+export function extractStickerInfoFromText(text, masterList = DEFAULT_VIN_MASTER) {
+  const rawUpper = String(text || "").toUpperCase();
+  const lines = rawUpper.split(/\r?\n/).map((l) => l.replace(/[^A-Z0-9]/g, ""));
 
   let detectedVin = "";
-  for (const tok of tokens) {
-    if (tok.startsWith("MHK") && tok.length >= 17) {
-      detectedVin = tok.slice(0, 17);
+  for (const line of lines) {
+    const m = line.match(/(?:MHK|PM2)[A-Z0-9]{14}/);
+    if (m) {
+      detectedVin = normalizeVinOcr(m[0]);
       break;
     }
   }
-  if (!detectedVin) {
-    for (const tok of tokens) {
-      if (tok.length === 17 && /^[A-HJ-NPR-Z0-9]{17}$/.test(tok)) {
-        detectedVin = tok;
-        break;
-      }
-    }
-  }
 
-  // 2. Hapus VIN sebelum mendeteksi warna/model agar kode di dalam VIN tidak salah terbaca
-  const textWithoutVin = detectedVin ? upper.replace(detectedVin, " ") : upper;
-  const detectedColor = normalizeDaihatsuColor(textWithoutVin);
-
-  // 3. Cari Model & Varian dari VIN Master atau teks stiker
-  const vinMaster = lookupVinMaster(detectedVin, masterList);
-  let detectedModel = vinMaster ? vinMaster.model : "";
-  let detectedVarian = vinMaster ? vinMaster.varian : "";
-
-  if (!detectedModel) {
-    for (const m of DAIHATSU_MODELS) {
-      if (textWithoutVin.includes(m)) {
-        detectedModel = m;
-        break;
-      }
-    }
-  }
-
-  for (const line of lines) {
-    if (detectedVin && line.includes(detectedVin)) continue;
-    for (const m of DAIHATSU_MODELS) {
-      if (line.includes(m)) {
-        detectedModel = m;
-        break;
-      }
-    }
-  }
-
-  if (!detectedVarian) {
-    const sortedVariants = [...DAIHATSU_VARIANTS].sort((a, b) => b.length - a.length);
-    for (const v of sortedVariants) {
-      const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(`(^|[^A-Z0-9])${escaped}([^A-Z0-9]|$)`);
-      if (regex.test(textWithoutVin)) {
-        detectedVarian = v;
-        break;
-      }
-    }
-  }
+  const match = detectedVin ? lookupVinMaster(detectedVin, masterList) : null;
+  const warna = normalizeDaihatsuColor(rawUpper);
 
   return {
-    vin: detectedVin,
-    model: detectedModel,
-    varian: detectedVarian,
-    warna: detectedColor,
-    matched: Boolean(detectedModel || detectedColor),
+    vin: match ? match.correctedVin : detectedVin,
+    model: match ? match.model : "",
+    varian: match ? match.varian : "",
+    warna,
+    matched: Boolean(match),
   };
 }
