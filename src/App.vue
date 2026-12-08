@@ -38,11 +38,14 @@
   <!-- MAIN LAYOUT                                               -->
   <!-- ========================================================= -->
   <div v-else class="app-shell">
+    <!-- BACKDROP MOBILE: KETUK AREA LUAR UNTUK MENUTUP SIDEBAR -->
+    <div v-if="mobileMenuOpen" class="mobile-backdrop" @click="mobileMenuOpen = false"></div>
+
     <!-- SIDEBAR -->
-    <aside class="sidebar">
+    <aside class="sidebar" :class="{ open: mobileMenuOpen }">
       <div class="brand-box">
         <div class="logo-card">
-          <img v-if="!logoError" src="/logo.png" alt="Astra Daihatsu" style="max-height: 38px; max-width: 100%; object-fit: contain" @error="logoError = true" />
+          <img v-if="!logoError" src="/logo.png" alt="Astra Daihatsu" style="max-height: 34px; max-width: 100%; object-fit: contain" @error="logoError = true" />
           <div v-else style="font-weight: 900; color: #003b7e; font-size: 15px">ASTRA <span style="color: #e60012">DAIHATSU</span></div>
         </div>
         <div class="brand-title">PDC SMART UNIT CONTROL</div>
@@ -50,8 +53,8 @@
       </div>
 
       <nav class="nav-list">
-        <button v-for="item in visibleMenus" :key="item.id" class="nav-item" :class="{ active: activeTab === item.id }" @click="activeTab = item.id">
-          <component :is="item.icon" :size="18" />
+        <button v-for="item in visibleMenus" :key="item.id" class="nav-item" :class="{ active: activeTab === item.id }" @click="selectTab(item.id)">
+          <component :is="item.icon" :size="17" />
           <span style="flex: 1; text-align: left">{{ item.label }}</span>
           <span v-if="item.badge !== undefined" class="nav-badge" :class="item.badgeClass">
             {{ item.badge }}
@@ -62,10 +65,10 @@
       <div class="sidebar-footer">
         <div class="active-user-box">
           <div style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px">ROLE &amp; PETUGAS AKTIF</div>
-          <div style="font-size: 14px; font-weight: 800; color: #ffffff; margin-top: 3px">
+          <div style="font-size: 13.5px; font-weight: 800; color: #ffffff; margin-top: 2px">
             {{ currentRole.toUpperCase() }}
           </div>
-          <div style="font-size: 12px; color: #cbd5e1">
+          <div style="font-size: 11.5px; color: #cbd5e1">
             PIC: <strong>{{ currentPic }}</strong>
           </div>
         </div>
@@ -78,6 +81,10 @@
       <!-- TOP BAR -->
       <header class="topbar">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <button type="button" class="btn btn-outline btn-sm mobile-menu-btn" @click="mobileMenuOpen = !mobileMenuOpen">
+            <Menu :size="16" />
+          </button>
+
           <div class="role-pill">
             <UserCheck :size="15" color="#003B7E" />
             <span
@@ -274,12 +281,12 @@
       <!-- TAB 3: UNIT MASUK (Security, QC, Admin)                   -->
       <!-- ========================================================= -->
       <section v-if="activeTab === 'masuk'" class="content-wrap">
-        <div class="panel-card" style="max-width: 760px">
+        <div class="panel-card" style="max-width: 780px">
           <h2 class="panel-title">Input Unit Masuk Stockyard</h2>
           <p class="panel-sub">1 slot lokasi dapat menampung maksimal <strong>2 unit</strong> (parkir <strong>Depan</strong> &amp; <strong>Belakang</strong>).</p>
 
           <!-- Pilihan Mode Khusus QC & Admin (Security tidak punya akses Evakuasi) -->
-          <div v-if="canUseEvakuasi" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px">
+          <div v-if="canUseEvakuasi" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px">
             <button type="button" class="mode-btn" :class="{ active: formMasuk.modeMasuk === 'YARD' }" @click="setModeMasuk('YARD')">
               <Warehouse :size="16" />
               <div>
@@ -356,7 +363,6 @@
 
                 <div v-else>
                   <input
-                    ref="lokasiInputRef"
                     v-model="formMasuk.lokasi"
                     list="available-yard-slots"
                     type="text"
@@ -405,7 +411,7 @@
       <!-- TAB 4: UNIT KELUAR (Transferman & Admin)                  -->
       <!-- ========================================================= -->
       <section v-if="activeTab === 'keluar'" class="content-wrap">
-        <div class="panel-card" style="max-width: 700px">
+        <div class="panel-card" style="max-width: 720px">
           <h2 class="panel-title">Input Unit Keluar Stockyard</h2>
           <p class="panel-sub">Pilih unit aktif di yard (ditampilkan beserta posisi parkir <strong>Depan</strong> atau <strong>Belakang</strong>).</p>
 
@@ -451,7 +457,7 @@
               <h2 class="panel-title">Daftar Stok Unit Aktif di Yard ({{ inStockUnits.length }} Unit)</h2>
               <p class="panel-sub">Menampilkan seluruh unit berstatus IN_STOCK beserta posisi parkir Depan / Belakang.</p>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
               <input v-model="stokFilter" type="text" class="form-input" style="width: 240px" placeholder="Filter VIN / Lokasi / Model..." />
               <button v-if="currentRole === 'Admin' && selectedVinsForDelete.length > 0" class="btn btn-danger btn-sm" @click="deleteSelectedUnits"><Trash2 :size="14" /> Hapus ({{ selectedVinsForDelete.length }})</button>
             </div>
@@ -530,21 +536,19 @@
         </div>
 
         <div class="panel-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
-            <div>
-              <h2 class="panel-title">Monitoring Peta Slot Yard (Depan &amp; Belakang)</h2>
-              <p class="panel-sub">Klik slot yang masih kosong (<strong>0/2</strong> atau <strong>1/2</strong>) untuk langsung menginput unit ke lokasi tersebut.</p>
-            </div>
+          <div>
+            <h2 class="panel-title">Monitoring Peta Slot Yard (Depan &amp; Belakang)</h2>
+            <p class="panel-sub">Klik slot yang masih kosong (<strong>0/2</strong> atau <strong>1/2</strong>) untuk langsung menginput unit ke lokasi tersebut.</p>
           </div>
 
           <!-- Filter Blok, Status Kapasitas, dan Cari Slot/VIN -->
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px">
-            <select v-model="selectedBlockFilter" class="form-input" style="width: 170px">
+            <select v-model="selectedBlockFilter" class="form-input" style="width: 185px">
               <option value="ALL">Semua Blok (23 Blok)</option>
               <option v-for="b in ALL_YARD_BLOCKS" :key="b" :value="b">Blok {{ b }}</option>
             </select>
 
-            <select v-model="selectedSlotStatusFilter" class="form-input" style="width: 210px">
+            <select v-model="selectedSlotStatusFilter" class="form-input" style="width: 215px">
               <option value="ALL">Semua Status Slot</option>
               <option value="EMPTY">Kosong Penuh (0/2)</option>
               <option value="PARTIAL">Sisa 1 Ruang (1/2)</option>
@@ -710,7 +714,26 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
-import { LayoutDashboard, Search, ArrowDownToLine, ArrowUpFromLine, Warehouse, MapPin, AlertTriangle, FileSpreadsheet, RefreshCw, Settings, ArrowLeftRight, UserCheck, Camera, CheckCircle2, Truck, Trash2, Download } from "lucide-vue-next";
+import {
+  LayoutDashboard,
+  Search,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Warehouse,
+  MapPin,
+  AlertTriangle,
+  FileSpreadsheet,
+  RefreshCw,
+  Settings,
+  ArrowLeftRight,
+  UserCheck,
+  Camera,
+  CheckCircle2,
+  Truck,
+  Trash2,
+  Download,
+  Menu,
+} from "lucide-vue-next";
 
 import VinScannerModal from "./components/VinScannerModal.vue";
 import { DEFAULT_VIN_MASTER, DAIHATSU_MODELS, DAIHATSU_VARIANTS, DAIHATSU_COLORS, lookupVinMaster, normalizeDaihatsuColor } from "./data/vinMaster.js";
@@ -730,6 +753,7 @@ const gateRole = ref("");
 const gatePic = ref("");
 const currentRole = ref("");
 const currentPic = ref("");
+const mobileMenuOpen = ref(false);
 
 const activeTab = ref("dashboard");
 const units = ref([]);
@@ -798,11 +822,17 @@ const visibleMenus = computed(() => {
   return menus;
 });
 
+function selectTab(tabId) {
+  activeTab.value = tabId;
+  mobileMenuOpen.value = false;
+}
+
 function confirmSessionRole() {
   if (!gateRole.value || !gatePic.value.trim()) return;
   currentRole.value = gateRole.value;
   currentPic.value = gatePic.value.trim();
   sessionReady.value = true;
+  mobileMenuOpen.value = false;
 
   if (currentRole.value === "Security") {
     formMasuk.asal = "PDC Sunter";
@@ -824,6 +854,7 @@ function confirmSessionRole() {
 function openSwitchRole() {
   gateRole.value = currentRole.value;
   gatePic.value = currentPic.value;
+  mobileMenuOpen.value = false;
   sessionReady.value = false;
 }
 
@@ -1230,65 +1261,78 @@ onMounted(() => {
 </script>
 
 <style scoped>
+* {
+  box-sizing: border-box;
+}
+
 .app-shell {
   display: flex;
   min-height: 100vh;
+  width: 100%;
   background: #f1f5f9;
   color: #0f172a;
 }
 
+/* SIDEBAR FIXED DI KIRI (260px) */
 .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
   width: 260px;
   background: #0a2540;
   color: #ffffff;
   display: flex;
   flex-direction: column;
-  padding: 18px 14px;
-  flex-shrink: 0;
+  padding: 14px 12px;
+  overflow-y: auto;
+  z-index: 40;
+  transition: transform 0.2s ease;
 }
 
 .brand-box {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
 .logo-card {
   background: #ffffff;
-  border-radius: 10px;
-  padding: 10px 14px;
+  border-radius: 9px;
+  padding: 8px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .brand-title {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.3px;
 }
 
 .brand-sub {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #94a3b8;
 }
 
 .nav-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   flex: 1;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 9px;
+  gap: 9px;
+  padding: 8.5px 11px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   color: #cbd5e1;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: 0.15s;
@@ -1306,7 +1350,7 @@ onMounted(() => {
 
 .nav-badge {
   background: rgba(255, 255, 255, 0.16);
-  padding: 2px 8px;
+  padding: 1.5px 7px;
   border-radius: 99px;
   font-size: 11px;
   font-weight: 700;
@@ -1318,27 +1362,28 @@ onMounted(() => {
 }
 
 .sidebar-footer {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .active-user-box {
   background: rgba(255, 255, 255, 0.07);
-  border-radius: 9px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
 }
 
 .btn-switch-role {
   width: 100%;
-  padding: 9px;
+  padding: 8px;
   border-radius: 8px;
   border: none;
   background: #ffffff;
   color: #0f172a;
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1346,14 +1391,28 @@ onMounted(() => {
   cursor: pointer;
 }
 
+/* AREA UTAMA BERGESER 260px AGAR TIDAK TERTUTUP SIDEBAR */
 .main-area {
-  flex: 1;
+  margin-left: 260px;
+  width: calc(100% - 260px);
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
+.mobile-menu-btn {
+  display: none;
+}
+
+.mobile-backdrop {
+  display: none;
+}
+
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
   padding: 12px 22px;
@@ -1377,11 +1436,12 @@ onMounted(() => {
 
 .content-wrap {
   padding: 20px 22px;
+  width: 100%;
 }
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
   gap: 14px;
 }
 
@@ -1428,17 +1488,18 @@ onMounted(() => {
   font-size: 16px;
   font-weight: 800;
   color: #0f172a;
+  margin: 0;
 }
 
 .panel-sub {
   font-size: 12.5px;
   color: #64748b;
-  margin-top: 2px;
+  margin: 3px 0 0;
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 14px;
 }
 
@@ -1627,6 +1688,7 @@ onMounted(() => {
 
 .table-wrap {
   overflow-x: auto;
+  width: 100%;
 }
 
 .data-table {
@@ -1762,7 +1824,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 50;
+  z-index: 60;
 }
 
 .role-gate-card {
@@ -1808,12 +1870,34 @@ onMounted(() => {
   }
 }
 
+/* RESPONSIVE HP / TABLET KECIL */
 @media (max-width: 820px) {
-  .app-shell {
-    flex-direction: column;
-  }
   .sidebar {
+    transform: translateX(-100%);
+    z-index: 50;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 45;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .main-area {
+    margin-left: 0;
     width: 100%;
+  }
+  .topbar {
+    padding: 10px 14px;
+  }
+  .content-wrap {
+    padding: 14px;
   }
   .role-grid {
     grid-template-columns: 1fr;
