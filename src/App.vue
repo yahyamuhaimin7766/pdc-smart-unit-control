@@ -240,8 +240,8 @@
 
           <div style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap">
             <input v-model="searchQuery" type="text" class="form-input" style="flex: 1; min-width: 240px" placeholder="Ketik 6-17 digit VIN, lokasi (misal 1S-04 / 10S-107), atau model..." />
-            <button class="btn btn-dark" @click="openOcr('search')"><Camera :size="16" /> Scan OCR VIN</button>
-            <button v-if="searchQuery" class="btn btn-outline" @click="searchQuery = ''">Reset</button>
+            <button type="button" class="btn btn-dark" @click="openOcr('search')"><Camera :size="16" /> Scan OCR VIN</button>
+            <button v-if="searchQuery" type="button" class="btn btn-outline" @click="searchQuery = ''">Reset</button>
           </div>
 
           <div class="table-wrap" style="margin-top: 16px">
@@ -338,16 +338,16 @@
                 </div>
               </div>
 
-              <!-- Model (Otomatis dari Master VIN, tanpa opsi dropdown) -->
+              <!-- Model (Otomatis dari Master VIN, tanpa dropdown opsi) -->
               <div class="form-group">
-                <label>Jenis / Model Mobil (Otomatis Master VIN)</label>
-                <input v-model="formMasuk.model" type="text" class="form-input input-locked" placeholder="Otomatis terisi saat Scan OCR..." readonly required />
+                <label>Jenis / Model Mobil (Master VIN)</label>
+                <input v-model="formMasuk.model" type="text" class="form-input" :class="{ 'input-locked': vinMasterMatched }" placeholder="Otomatis terisi dari OCR / VIN..." :readonly="vinMasterMatched" required />
               </div>
 
-              <!-- Varian (Otomatis dari Master VIN, tanpa opsi dropdown) -->
+              <!-- Varian (Otomatis dari Master VIN, tanpa dropdown opsi) -->
               <div class="form-group">
-                <label>Varian / Tipe (Otomatis Master VIN)</label>
-                <input v-model="formMasuk.varian" type="text" class="form-input input-locked" placeholder="Otomatis terisi saat Scan OCR..." readonly required />
+                <label>Varian / Tipe (Master VIN)</label>
+                <input v-model="formMasuk.varian" type="text" class="form-input" :class="{ 'input-locked': vinMasterMatched }" placeholder="Otomatis terisi dari OCR / VIN..." :readonly="vinMasterMatched" required />
               </div>
 
               <!-- Warna -->
@@ -372,7 +372,6 @@
 
                 <div v-else>
                   <input
-                    ref="lokasiInputRef"
                     v-model="formMasuk.lokasi"
                     list="available-yard-slots"
                     type="text"
@@ -705,7 +704,7 @@
     </main>
 
     <!-- MODAL OCR SCANNER (TIDAK DIUBAH) -->
-    <VinScannerModal v-if="showOcrModal" @close="showOcrModal = false" @detected="handleOcrDetected" />
+    <VinScannerModal v-if="showOcrModal" :master-list="DEFAULT_VIN_MASTER" @close="showOcrModal = false" @detected="handleOcrDetected" />
 
     <!-- MODAL SETTINGS URL APPS SCRIPT -->
     <div v-if="showSettings" class="role-gate-overlay" @click.self="showSettings = false">
@@ -723,7 +722,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import {
   LayoutDashboard,
   Search,
@@ -788,7 +787,6 @@ const gatePic = ref("");
 const currentRole = ref("");
 const currentPic = ref("");
 const mobileMenuOpen = ref(false);
-const lokasiInputRef = ref(null);
 
 const activeTab = ref("dashboard");
 const units = ref([]);
@@ -926,9 +924,9 @@ function onLokasiInput() {
 
 function applyMasterVinLookup(vinStr, fallbackModel = "", fallbackVarian = "") {
   const match = lookupVinMaster(vinStr, DEFAULT_VIN_MASTER);
-  if (match) {
-    formMasuk.model = match.model;
-    formMasuk.varian = match.varian;
+  if (match && match.model) {
+    formMasuk.model = String(match.model).toUpperCase();
+    formMasuk.varian = String(match.varian || "-").toUpperCase();
     vinMasterMatched.value = true;
     return true;
   }
@@ -984,7 +982,7 @@ async function submitUnitMasuk() {
   }
 
   if (!formMasuk.model || !formMasuk.varian) {
-    triggerToast("Model & Varian belum terdeteksi dari Master VIN. Pastikan nomor VIN sesuai.", "error");
+    triggerToast("Model & Varian belum terisi. Scan stiker VIN terlebih dahulu.", "error");
     return;
   }
 
@@ -999,8 +997,8 @@ async function submitUnitMasuk() {
       action: "unitMasuk",
       modeMasuk: formMasuk.modeMasuk,
       vin: formMasuk.vin.trim().toUpperCase(),
-      model: formMasuk.model,
-      varian: formMasuk.varian,
+      model: formMasuk.model.trim().toUpperCase(),
+      varian: formMasuk.varian.trim().toUpperCase(),
       warna: formMasuk.warna,
       asal: formMasuk.asal,
       lokasi: normalizedLokasi,
@@ -1069,24 +1067,51 @@ async function submitUnitKeluar() {
 }
 
 // =========================================================
-// OCR HANDLER: LANGSUNG AMBIL MASTER VIN UNTUK TIPE & JENIS MOBIL
+// OCR HANDLER (MENGGUNAKAN OUTPUT VinScannerModal TANPA UBAH SCANNER)
 // =========================================================
+const COLOR_CODE_MAP = [
+  { key: "WHITE", aliases: ["ICY WHITE", "SOLID WHITE", "WHITE", "PUTIH", "W09", "W19", "W24", "W01"] },
+  { key: "BLACK", aliases: ["ULTRA BLACK", "BLACK SOLID", "BLACK", "HITAM", "X07", "X12", "X13", "209"] },
+  { key: "SILVER", aliases: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER", "S28", "S40", "1E0"] },
+  { key: "DARK GREY", aliases: ["DARK GREY", "DARK GRAY", "1E7", "1G3", "1G6", "S38"] },
+  { key: "GREY", aliases: ["GREY", "GRAY", "ABU", "1E7", "1G3", "1G6", "S38"] },
+  { key: "RED", aliases: ["SCARLET RED", "COMPANION RED", "RED", "MERAH", "R67", "R71", "R75", "3Q3"] },
+  { key: "ORANGE", aliases: ["ORANGE", "R72", "4R8"] },
+  { key: "YELLOW", aliases: ["YELLOW", "KUNING", "Y13", "5B7"] },
+  { key: "BRONZE", aliases: ["BRONZE", "COKLAT", "T22", "4T3"] },
+  { key: "BLUE", aliases: ["BLUE", "BIRU", "B79", "8X2"] },
+  { key: "GREEN", aliases: ["GREEN", "HIJAU", "G55", "6W2"] },
+];
+
+function resolveColorFromMasterList(rawWarna) {
+  if (!rawWarna || !Array.isArray(DAIHATSU_COLORS)) return "";
+  const upper = String(rawWarna).toUpperCase().trim();
+
+  const exact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === upper);
+  if (exact) return exact;
+
+  for (const rule of COLOR_CODE_MAP) {
+    if (rule.aliases.some((alias) => upper.includes(alias))) {
+      const foundExact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === rule.key);
+      if (foundExact) return foundExact;
+      const foundPartial = DAIHATSU_COLORS.find((c) => String(c).toUpperCase().includes(rule.key));
+      if (foundPartial) return foundPartial;
+    }
+  }
+  return "";
+}
+
 function openOcr(target) {
   ocrTarget.value = target;
   showOcrModal.value = true;
 }
 
-function resolveColorFromMasterList(rawWarna) {
-  if (!rawWarna) return "";
-  const upper = String(rawWarna).toUpperCase().trim();
-  const exact = DAIHATSU_COLORS.find((c) => String(c).toUpperCase() === upper);
-  if (exact) return exact;
-  const partial = DAIHATSU_COLORS.find((c) => upper.includes(String(c).toUpperCase()) || String(c).toUpperCase().includes(upper));
-  return partial || "";
-}
-
 function handleOcrDetected(payload) {
-  const vin = (typeof payload === "string" ? payload : payload.vin || "").trim().toUpperCase();
+  showOcrModal.value = false;
+
+  const vin = (typeof payload === "string" ? payload : payload?.vin || "").trim().toUpperCase();
+  if (!vin) return;
+
   const payloadModel = typeof payload === "object" ? payload.model : "";
   const payloadVarian = typeof payload === "object" ? payload.varian : "";
   const rawWarna = typeof payload === "object" ? payload.warna : "";
@@ -1104,7 +1129,6 @@ function handleOcrDetected(payload) {
     return;
   }
 
-  // Target: UNIT MASUK -> Otomatis ambil Master VIN untuk Model/Jenis & Varian/Tipe
   formMasuk.vin = vin;
   applyMasterVinLookup(vin, payloadModel, payloadVarian);
 
@@ -1112,18 +1136,12 @@ function handleOcrDetected(payload) {
     formMasuk.warna = matchedWarna;
   }
 
-  nextTick(() => {
-    if (lokasiInputRef.value && formMasuk.modeMasuk !== "EVAKUASI") {
-      lokasiInputRef.value.focus();
-    }
-  });
-
   const infoParts = [];
   if (formMasuk.model) infoParts.push(`${formMasuk.model} ${formMasuk.varian}`.trim());
   if (matchedWarna) infoParts.push(`Warna: ${matchedWarna}`);
 
   if (infoParts.length > 0) {
-    triggerToast(`OCR Master VIN: ${vin} → ${infoParts.join(" • ")}`, "success");
+    triggerToast(`OCR Terdeteksi: ${vin} → ${infoParts.join(" • ")}`, "success");
   } else {
     triggerToast(`VIN terbaca: ${vin}`, "success");
   }
