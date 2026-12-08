@@ -52,7 +52,14 @@
 import { ref, onMounted, onBeforeUnmount } from "vue";
 import { Camera, X, ImagePlus } from "lucide-vue-next";
 import { createWorker } from "tesseract.js";
-import { extractStickerInfoFromText } from "../data/vinMaster.js";
+import { DEFAULT_VIN_MASTER, lookupVinMaster, extractStickerInfoFromText } from "../data/vinMaster.js";
+
+const props = defineProps({
+  masterList: {
+    type: Array,
+    default: () => DEFAULT_VIN_MASTER,
+  },
+});
 
 const emit = defineEmits(["close", "detected"]);
 
@@ -65,7 +72,11 @@ let mediaStream = null;
 let autoScanTimer = null;
 let barcodeTimer = null;
 let isUnmounted = false;
+let lockedBarcodeVin = "";
 
+// =========================================================================
+// SINGLETON TESSERACT WORKER (Hanya inisialisasi 1x di memori -> Super Cepat)
+// =========================================================================
 let sharedWorkerPromise = null;
 
 async function getFastOcrWorker() {
@@ -76,7 +87,7 @@ async function getFastOcrWorker() {
       });
       await worker.setParameters({
         tessedit_pageseg_mode: "6",
-        tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/. ",
+        tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.: ",
       });
       return worker;
     })();
@@ -109,14 +120,15 @@ function stopAllLoops() {
 }
 
 function buildFastCroppedCanvas(sourceEl, sourceWidth, sourceHeight) {
-  const cropW = Math.floor(sourceWidth * 0.88);
-  const cropH = Math.floor(sourceHeight * 0.48);
+  // Perluas area vertikal agar baris warna di bawah barcode VIN tidak terpotong
+  const cropW = Math.floor(sourceWidth * 0.9);
+  const cropH = Math.floor(sourceHeight * 0.62);
   const cropX = Math.floor((sourceWidth - cropW) / 2);
   const cropY = Math.floor((sourceHeight - cropH) / 2);
 
-  const targetW = Math.min(880, cropW);
+  const targetW = Math.min(920, cropW);
   const scale = targetW / cropW;
-  const targetH = Math.max(120, Math.floor(cropH * scale));
+  const targetH = Math.max(150, Math.floor(cropH * scale));
 
   const canvas = document.createElement("canvas");
   canvas.width = targetW;
@@ -125,14 +137,28 @@ function buildFastCroppedCanvas(sourceEl, sourceWidth, sourceHeight) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(sourceEl, cropX, cropY, cropW, cropH, 0, 0, targetW, targetH);
 
+  // Kontras adaptif (auto-levels) agar pantulan/bayangan kaca tetap tajam terbaca
   const imgData = ctx.getImageData(0, 0, targetW, targetH);
   const data = imgData.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    const contrasted = gray > 135 ? Math.min(255, gray * 1.18) : Math.max(0, gray * 0.72);
-    data[i] = contrasted;
-    data[i + 1] = contrasted;
-    data[i + 2] = contrasted;
+  const totalPixels = data.length / 4;
+  const grays = new Uint8Array(totalPixels);
+
+  let minG = 255;
+  let maxG = 0;
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const g = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) | 0;
+    grays[p] = g;
+    if (g < minG) minG = g;
+    if (g > maxG) maxG = g;
+  }
+
+  const range = Math.max(40, maxG - minG);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const stretched = ((grays[p] - minG) * 255) / range;
+    const val = stretched > 140 ? Math.min(255, stretched * 1.1) : Math.max(0, stretched * 0.85);
+    data[i] = val;
+    data[i + 1] = val;
+    data[i + 2] = val;
   }
   ctx.putImageData(imgData, 0, 0);
 
@@ -154,17 +180,19 @@ function startFastBarcodeDetector() {
     });
 
     barcodeTimer = setInterval(async () => {
-      if (isUnmounted || !videoRef.value || videoRef.value.readyState < 2) return;
+      if (isUnmounted || !videoRef.value || videoRef.value.readyState < 2 || lockedBarcodeVin) return;
       try {
         const barcodes = await detector.detect(videoRef.value);
         for (const b of barcodes) {
           const raw = String(b.rawValue || "")
             .trim()
             .toUpperCase();
-          const extracted = extractStickerInfoFromText(raw);
+          const extracted = extractStickerInfoFromText(raw, props.masterList);
           if (extracted.vin && extracted.vin.length === 17) {
-            statusText.value = `Barcode terbaca instan: ${extracted.vin}`;
-            emitSuccessAndClose(extracted);
+            lockedBarcodeVin = extracted.vin;
+            statusText.value = `VIN terkunci (${extracted.vin}), membaca warna stiker...`;
+            // Jalankan 1x pembacaan OCR cepat pada frame yang sama agar baris warna ikut terbaca
+            runOcrOnCurrentFrame(false, lockedBarcodeVin);
             return;
           }
         }
@@ -177,7 +205,7 @@ function startFastBarcodeDetector() {
   }
 }
 
-async function runOcrOnCurrentFrame(isManual = false) {
+async function runOcrOnCurrentFrame(isManual = false, presetVin = "") {
   if (isProcessing.value || isUnmounted || !videoRef.value) return;
   const video = videoRef.value;
   if (video.readyState < 2 || !video.videoWidth) return;
@@ -194,17 +222,39 @@ async function runOcrOnCurrentFrame(isManual = false) {
     const { data } = await worker.recognize(canvas);
     const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
 
-    const extracted = extractStickerInfoFromText(data.text);
+    const extracted = extractStickerInfoFromText(data.text, props.masterList);
+    const finalVin = presetVin || lockedBarcodeVin || extracted.vin;
 
-    if (extracted.vin && extracted.vin.length === 17) {
-      statusText.value = `Terdeteksi (${elapsed} dtk): ${extracted.vin}`;
-      emitSuccessAndClose(extracted);
+    if (finalVin && finalVin.length === 17) {
+      const master = lookupVinMaster(finalVin, props.masterList);
+      const resultPayload = {
+        vin: master?.correctedVin || finalVin,
+        model: master?.model || extracted.model || "",
+        varian: master?.varian || extracted.varian || "",
+        warna: extracted.warna || "",
+        matched: Boolean(master || extracted.model || extracted.warna),
+      };
+
+      statusText.value = `Terdeteksi (${elapsed} dtk): ${resultPayload.vin}`;
+      emitSuccessAndClose(resultPayload);
       return;
     }
 
     statusText.value = isManual ? `VIN belum terbaca jelas (${elapsed} dtk). Dekatkan kamera ke stiker.` : `Auto-scan aktif (${elapsed} dtk/frame) — arahkan ke stiker VIN & warna...`;
   } catch (err) {
     sharedWorkerPromise = null;
+    if (presetVin || lockedBarcodeVin) {
+      const fallbackVin = presetVin || lockedBarcodeVin;
+      const master = lookupVinMaster(fallbackVin, props.masterList);
+      emitSuccessAndClose({
+        vin: master?.correctedVin || fallbackVin,
+        model: master?.model || "",
+        varian: master?.varian || "",
+        warna: "",
+        matched: Boolean(master),
+      });
+      return;
+    }
     statusText.value = "Mengulang pembacaan OCR...";
   } finally {
     isProcessing.value = false;
@@ -238,7 +288,7 @@ async function handleFileUpload(e) {
 
     const worker = await getFastOcrWorker();
     const { data } = await worker.recognize(canvas);
-    const extracted = extractStickerInfoFromText(data.text);
+    const extracted = extractStickerInfoFromText(data.text, props.masterList);
 
     if (extracted.vin) {
       emitSuccessAndClose(extracted);
@@ -254,6 +304,7 @@ async function handleFileUpload(e) {
 
 async function startCamera() {
   try {
+    lockedBarcodeVin = "";
     mediaStream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: "environment" },
@@ -272,7 +323,9 @@ async function startCamera() {
     startFastBarcodeDetector();
 
     autoScanTimer = setInterval(() => {
-      runOcrOnCurrentFrame(false);
+      if (!lockedBarcodeVin) {
+        runOcrOnCurrentFrame(false);
+      }
     }, 1000);
   } catch (err) {
     cameraError.value = "Kamera tidak dapat diakses. Pastikan izin kamera diaktifkan atau gunakan tombol Galeri.";
@@ -367,10 +420,10 @@ onBeforeUnmount(() => {
 
 .ocr-roi-box {
   position: absolute;
-  left: 6%;
-  top: 26%;
-  width: 88%;
-  height: 48%;
+  left: 5%;
+  top: 19%;
+  width: 90%;
+  height: 62%;
   border: 2.5px solid #10b981;
   border-radius: 10px;
   box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45);

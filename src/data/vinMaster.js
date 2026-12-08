@@ -1,3 +1,11 @@
+export const DAIHATSU_MODELS = ["SIGRA", "AYLA", "TERIOS", "NEW XENIA", "XENIA", "ROCKY", "SIRION", "NEW MINIBUS", "MINIBUS", "BLINDVAN", "PICK UP", "LUXIO"];
+
+export const DAIHATSU_VARIANTS = ["1.3 FF FH", "1.5 PS FH", "1.5 STD", "1.5 3W", "1.3 3W", "1.3 FH", "X 1.3", "R 1.5", "R-1.5", "X-1.2", "R-1.2", "1.5 D", "STD", "1.5", "1.3", "1.2", "D+", "R", "X", "M", "D"];
+
+// Tetap 9 warna standar sesuai ketentuan
+export const DAIHATSU_COLORS = ["BLACK", "WHITE", "SILVER", "RED", "YELLOW", "GREY", "BRONZE", "ORANGE", "GREEN"];
+
+// Master VIN lengkap (106 prefix resmi)
 export const DEFAULT_VIN_MASTER = [
   { prefix: "MHKV5EA1J", model: "XENIA", varian: "X 1.3" },
   { prefix: "MHKV5EA2J", model: "XENIA", varian: "R" },
@@ -109,121 +117,227 @@ export const DEFAULT_VIN_MASTER = [
   { prefix: "MHKAB1ACX", model: "NEW AYLA", varian: "R" },
 ];
 
-export const DAIHATSU_MODELS = [...new Set(DEFAULT_VIN_MASTER.map((item) => item.model))];
-export const DAIHATSU_VARIANTS = [...new Set(DEFAULT_VIN_MASTER.map((item) => item.varian))];
-
-export const DAIHATSU_COLORS = ["WHITE", "BLACK", "SILVER", "DARK GREY", "GREY", "RED", "ORANGE", "YELLOW", "BRONZE", "BLUE", "GREEN"];
-
-const COLOR_ALIAS_RULES = [
-  { color: "WHITE", keywords: ["ICY WHITE", "SOLID WHITE", "WHITE", "PUTIH", "W09", "W19", "W24", "W01"] },
-  { color: "BLACK", keywords: ["ULTRA BLACK", "BLACK SOLID", "BLACK ME", "BLACK", "HITAM", "X07", "X12", "X13", "209"] },
-  { color: "SILVER", keywords: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER", "S28", "S40", "1E0"] },
-  { color: "DARK GREY", keywords: ["DARK GREY", "DARK GRAY", "GUN METAL", "1E7", "1G3", "1G6", "S38"] },
-  { color: "GREY", keywords: ["GREY", "GRAY", "ABU"] },
-  { color: "RED", keywords: ["DARK RED", "SCARLET RED", "COMPAGNO RED", "COMPANION RED", "RED", "MERAH", "3Q3", "R67", "R71", "R75"] },
-  { color: "ORANGE", keywords: ["ORANGE", "R72", "4R8"] },
-  { color: "YELLOW", keywords: ["YELLOW", "KUNING", "Y13", "5B7"] },
-  { color: "BRONZE", keywords: ["BRONZE", "COKLAT", "T22", "4T3"] },
-  { color: "BLUE", keywords: ["BLUE", "BIRU", "B79", "8X2"] },
-  { color: "GREEN", keywords: ["GREEN", "HIJAU", "G55", "6W2"] },
+// Tahap 1: Nama warna stiker & toleransi typo OCR -> dipetakan ke 9 warna standar
+const COLOR_NAME_RULES = [
+  {
+    target: "WHITE",
+    tokens: ["ICY WHITE", "SOLID WHITE", "PEARL WHITE", "WHITE", "WH1TE", "WHTE", "VVHITE", "PUTIH"],
+  },
+  {
+    target: "BLACK",
+    tokens: ["ULTRA BLACK", "BLACK SOLID", "BLACK ME", "BLACK", "B1ACK", "8LACK", "BLACX", "HITAM"],
+  },
+  {
+    target: "SILVER",
+    tokens: ["CLASSIC SILVER", "GLITTERING SILVER", "SILVER ME", "SILVER", "S1LVER", "5ILVER", "SLIVER", "SILVFR"],
+  },
+  {
+    target: "GREY",
+    tokens: ["DARK GREY", "DARK GRAY", "GRANITE GREY", "GREY ME", "GRAY ME", "GREY", "GRAY", "GR3Y", "GREV", "GRFY", "GPEY", "ABU"],
+  },
+  {
+    target: "RED",
+    tokens: ["DARK RED", "SCARLET RED", "COMPANION RED", "RED ME", "RED MM", "RED", "R3D", "MERAH"],
+  },
+  {
+    target: "YELLOW",
+    tokens: ["YELLOW ME", "YELLOW", "YELL0W", "VELLOW", "YELOW", "KUNING"],
+  },
+  {
+    target: "BRONZE",
+    tokens: ["BRONZE ME", "BRONZE", "BR0NZE", "BRON2E", "COKLAT"],
+  },
+  {
+    target: "ORANGE",
+    tokens: ["ORANGE ME", "ORANGE", "0RANGE", "ORAN6E"],
+  },
+  {
+    target: "GREEN",
+    tokens: ["GREEN ME", "GREEN", "GR3EN", "6REEN", "HIJAU"],
+  },
 ];
 
-export function normalizeDaihatsuColor(rawWarna) {
-  if (!rawWarna) return "";
-  const upper = String(rawWarna).toUpperCase().trim();
+// Tahap 2: Kode cat resmi pabrik Daihatsu pada stiker kaca (bebas angka ambigu)
+const DAIHATSU_PAINT_CODE_RULES = [
+  { target: "WHITE", codes: ["W09", "WO9", "W19", "W24", "W01"] },
+  { target: "BLACK", codes: ["X07", "XO7", "X12", "X13", "X11"] },
+  { target: "SILVER", codes: ["S28", "S40", "S42", "1E0"] },
+  { target: "GREY", codes: ["1E7", "1G3", "1G6", "S38", "S43"] },
+  { target: "RED", codes: ["3Q3", "R67", "R71", "R75", "R40"] },
+  { target: "YELLOW", codes: ["Y13", "Y15", "5B7"] },
+  { target: "BRONZE", codes: ["T22", "T23", "4T3"] },
+  { target: "ORANGE", codes: ["R72", "4R8"] },
+  { target: "GREEN", codes: ["G55", "6W2"] },
+];
 
-  if (DAIHATSU_COLORS.includes(upper)) return upper;
+function matchColorInSegment(segment) {
+  const clean = String(segment || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s/-]/g, " ");
+  if (!clean.trim()) return "";
 
-  for (const rule of COLOR_ALIAS_RULES) {
-    if (rule.keywords.some((kw) => upper.includes(kw))) {
-      return rule.color;
+  // 1. Prioritas kata nama warna (WHITE, BLACK ME, DARK RED, DARK GREY, dll.)
+  for (const rule of COLOR_NAME_RULES) {
+    for (const tok of rule.tokens) {
+      const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(^|[^A-Z0-9])${escaped}([^A-Z0-9]|$)`);
+      if (regex.test(clean)) {
+        return rule.target;
+      }
     }
   }
+
+  // 2. Prioritas kode cat pabrik Daihatsu (W09, X12, S28, 3Q3, 1E7, dll.)
+  for (const rule of DAIHATSU_PAINT_CODE_RULES) {
+    for (const code of rule.codes) {
+      const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(^|[^A-Z0-9])${escaped}([^A-Z0-9]|$)`);
+      if (regex.test(clean)) {
+        return rule.target;
+      }
+    }
+  }
+
   return "";
+}
+
+export function normalizeDaihatsuColor(rawText) {
+  if (!rawText) return "";
+  const upper = String(rawText).toUpperCase();
+
+  // Buang VIN (MHK... / PM2...) & kode model/mesin agar tidak mengganggu deteksi warna
+  const sanitized = upper
+    .replace(/\b(MHK|PM2)[A-Z0-9]{10,14}\b/g, " ")
+    .replace(/\b[BFWAS]\d{3}[A-Z]{2}\b/g, " ")
+    .replace(/\b[123](NR|SZ|KR)\b/g, " ");
+
+  const lines = sanitized
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  // Prioritas 1: Baris yang jelas merupakan baris warna stiker (ada kata COLOR/WARNA/ME./MM./SOLID)
+  const priorityLines = lines.filter((l) => /\b(COLOR|WARNA|CLR|ME|MM|SOLID|METALLIC|PEARL)\b/.test(l));
+  for (const line of priorityLines) {
+    const found = matchColorInSegment(line);
+    if (found) return found;
+  }
+
+  // Prioritas 2: Periksa baris lainnya satu per satu
+  for (const line of lines) {
+    const found = matchColorInSegment(line);
+    if (found) return found;
+  }
+
+  return matchColorInSegment(sanitized);
 }
 
 export function normalizeVinOcr(rawVin) {
   let clean = String(rawVin || "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
-
-  if (clean.startsWith("NHK")) clean = "MHK" + clean.slice(3);
-  if (clean.startsWith("MHH")) clean = "MHK" + clean.slice(3);
-
-  // Pada 17 digit VIN standar ISO 3779, 6 digit terakhir (posisi 12-17) selalu angka seri
+  if (clean.length > 17) clean = clean.slice(0, 17);
   if (clean.length === 17) {
-    const head = clean.slice(0, 11).replace(/O/g, "0").replace(/Q/g, "0");
-    const tail = clean.slice(11).replace(/[OQ]/g, "0").replace(/[IL]/g, "1").replace(/Z/g, "2").replace(/S/g, "5").replace(/B/g, "8");
+    // 6 digit terakhir pada VIN standar selalu angka
+    const head = clean.slice(0, 11);
+    const tail = clean.slice(11).replace(/O/g, "0").replace(/Q/g, "0").replace(/I/g, "1").replace(/Z/g, "2").replace(/S/g, "5").replace(/B/g, "8");
     clean = head + tail;
   }
-
   return clean;
 }
 
 export function lookupVinMaster(vin, masterList = DEFAULT_VIN_MASTER) {
-  const list = Array.isArray(masterList) && masterList.length > 0 ? masterList : DEFAULT_VIN_MASTER;
-  const normalized = normalizeVinOcr(vin);
-  if (normalized.length < 8) return null;
+  if (!vin) return null;
+  const clean = normalizeVinOcr(vin);
+  if (clean.length < 8) return null;
 
-  // Urutkan prefix terpanjang lebih dulu agar pencocokan 9 karakter selalu diprioritaskan
-  const sorted = [...list].sort((a, b) => b.prefix.length - a.prefix.length);
-
-  for (const item of sorted) {
-    const p = String(item.prefix || "")
-      .toUpperCase()
-      .trim();
-    if (p && normalized.startsWith(p)) {
+  for (const item of masterList) {
+    const pref = String(item.prefix || "").toUpperCase();
+    if (clean.startsWith(pref)) {
       return {
-        prefix: p,
+        prefix: pref,
         model: item.model,
         varian: item.varian,
-        correctedVin: normalized,
+        correctedVin: clean,
       };
     }
   }
-
-  // Toleransi 1 karakter mirip OCR pada digit ke-5 s/d ke-9 (misal 8<->B, 0<->O, 1<->I, 5<->S)
-  const toGlyph = (s) => s.replace(/0/g, "O").replace(/1/g, "I").replace(/8/g, "B").replace(/5/g, "S");
-
-  const normGlyph9 = toGlyph(normalized.slice(0, 9));
-  for (const item of sorted) {
-    const p = String(item.prefix || "")
-      .toUpperCase()
-      .trim();
-    if (p.length === 9 && toGlyph(p) === normGlyph9) {
-      return {
-        prefix: p,
-        model: item.model,
-        varian: item.varian,
-        correctedVin: p + normalized.slice(9),
-      };
-    }
-  }
-
   return null;
 }
 
-export function extractStickerInfoFromText(text, masterList = DEFAULT_VIN_MASTER) {
-  const rawUpper = String(text || "").toUpperCase();
-  const lines = rawUpper.split(/\r?\n/).map((l) => l.replace(/[^A-Z0-9]/g, ""));
+/**
+ * Mengekstrak VIN (17 karakter), Model, Varian, dan Warna sekaligus dari teks stiker kaca
+ */
+export function extractStickerInfoFromText(rawText, masterList = DEFAULT_VIN_MASTER) {
+  const upper = String(rawText || "").toUpperCase();
+  const lines = upper
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const compact = upper.replace(/[^A-Z0-9]/g, " ");
+  const tokens = compact.split(/\s+/);
 
   let detectedVin = "";
-  for (const line of lines) {
-    const m = line.match(/(?:MHK|PM2)[A-Z0-9]{14}/);
-    if (m) {
-      detectedVin = normalizeVinOcr(m[0]);
+  for (const tok of tokens) {
+    if ((tok.startsWith("MHK") || tok.startsWith("PM2")) && tok.length >= 17) {
+      detectedVin = normalizeVinOcr(tok.slice(0, 17));
       break;
     }
   }
+  if (!detectedVin) {
+    for (const tok of tokens) {
+      if (tok.length === 17 && /^[A-HJ-NPR-Z0-9]{17}$/.test(tok)) {
+        detectedVin = normalizeVinOcr(tok);
+        break;
+      }
+    }
+  }
 
-  const match = detectedVin ? lookupVinMaster(detectedVin, masterList) : null;
-  const warna = normalizeDaihatsuColor(rawUpper);
+  // Hapus VIN sebelum mendeteksi warna/model agar karakter di dalam VIN tidak ikut terbaca
+  const textWithoutVin = detectedVin ? upper.replace(detectedVin, " ") : upper;
+  const detectedColor = normalizeDaihatsuColor(textWithoutVin);
+
+  const vinMaster = lookupVinMaster(detectedVin, masterList);
+  let detectedModel = vinMaster ? vinMaster.model : "";
+  let detectedVarian = vinMaster ? vinMaster.varian : "";
+
+  if (!detectedModel) {
+    for (const m of DAIHATSU_MODELS) {
+      if (textWithoutVin.includes(m)) {
+        detectedModel = m;
+        break;
+      }
+    }
+  }
+
+  for (const line of lines) {
+    if (detectedVin && line.includes(detectedVin)) continue;
+    for (const m of DAIHATSU_MODELS) {
+      if (line.includes(m)) {
+        detectedModel = m;
+        break;
+      }
+    }
+  }
+
+  if (!detectedVarian) {
+    const sortedVariants = [...DAIHATSU_VARIANTS].sort((a, b) => b.length - a.length);
+    for (const v of sortedVariants) {
+      const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(^|[^A-Z0-9])${escaped}([^A-Z0-9]|$)`);
+      if (regex.test(textWithoutVin)) {
+        detectedVarian = v;
+        break;
+      }
+    }
+  }
 
   return {
-    vin: match ? match.correctedVin : detectedVin,
-    model: match ? match.model : "",
-    varian: match ? match.varian : "",
-    warna,
-    matched: Boolean(match),
+    vin: detectedVin,
+    model: detectedModel,
+    varian: detectedVarian,
+    warna: detectedColor,
+    matched: Boolean(detectedModel || detectedColor),
   };
 }
